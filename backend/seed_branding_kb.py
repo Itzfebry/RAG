@@ -213,7 +213,7 @@ def main() -> int:
                 "is_active": True,
             }
         )
-        KnowledgeService.index_entry(saved["id"], saved["content"])
+        KnowledgeService.index_entry(saved["id"], saved["content"], saved.get("title", ""))
         print(f"  + {title}")
 
     print(f"Selesai - {len(ENTRIES)} entry branding, provider {EMBEDDING_PROVIDER} {EMBEDDING_DIM}d.")

@@ -106,6 +106,8 @@ def test_vector_scores_are_rounded_and_titled(monkeypatch):
         {"content_chunk": "isi", "similarity": 0.712345, "entry_id": "e1"},
         {"content_chunk": "isi 2", "similarity": 0.600001, "entry_id": "e2"},
     ]
+    # Test ini soal pembulatan + judul, bukan cutoff relatif.
+    monkeypatch.setattr(ks, "RAG_REL_CUTOFF", 0.0)
     monkeypatch.setattr(
         ks.KnowledgeService, "_vector_candidates", staticmethod(lambda *_a, **_k: rows)
     )

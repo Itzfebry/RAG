@@ -1,18 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import {
-  Building2,
-  CircleAlert,
-  HelpCircle,
-  Lightbulb,
-  Loader2,
-  Plus,
-  Sparkles,
-  Target,
-  Workflow,
-  X,
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Info, Loader2, Plus, X } from "lucide-react";
 import type {
   DiscoveryField,
   DiscoveryItem,
@@ -39,11 +29,11 @@ const STAGES: { key: DiscoveryStage; label: string }[] = [
   { key: "assessment_ready", label: "Siap asesmen" },
 ];
 
-const STATUS: Record<DiscoveryStatus, { label: string; dot: string; text: string }> = {
-  confirmed: { label: "Terkonfirmasi", dot: "bg-emerald-400", text: "text-emerald-300/80" },
-  inferred: { label: "Perkiraan", dot: "bg-amber-400", text: "text-amber-300/80" },
-  needs_validation: { label: "Perlu cek", dot: "bg-sky-400", text: "text-sky-300/80" },
-  unknown: { label: "Belum ada", dot: "bg-white/25", text: "text-white/30" },
+const STATUS: Record<DiscoveryStatus, { label: string; dot: string }> = {
+  confirmed: { label: "Terkonfirmasi", dot: "bg-emerald-400" },
+  inferred: { label: "Perkiraan", dot: "bg-amber-400" },
+  needs_validation: { label: "Perlu cek", dot: "bg-sky-400" },
+  unknown: { label: "Belum ada", dot: "bg-white/25" },
 };
 
 /** Kerangka kosong: panel tetap bisa diisi manual sebelum model mengekstrak apa pun. */
@@ -73,9 +63,7 @@ function clone(state: DiscoveryState): DiscoveryState {
 function Badge({ status }: { status: DiscoveryStatus }) {
   const s = STATUS[status] ?? STATUS.unknown;
   return (
-    <span
-      className={`inline-flex shrink-0 items-center gap-1 text-[9.5px] uppercase tracking-[0.1em] ${s.text}`}
-    >
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-[var(--chat-muted)]">
       <span className={`size-1.5 rounded-full ${s.dot}`} />
       {s.label}
     </span>
@@ -83,7 +71,7 @@ function Badge({ status }: { status: DiscoveryStatus }) {
 }
 
 function Empty({ text }: { text: string }) {
-  return <p className="text-[11.5px] leading-[1.55] text-white/30">{text}</p>;
+  return <p className="text-[12px] leading-[1.5] text-[var(--chat-muted)]">{text}</p>;
 }
 
 /** Input terkendali-lepas: commit saat blur/Enter, batalkan saat Escape. */
@@ -92,7 +80,7 @@ function EditLine({
   onCommit,
   align = "right",
   ariaLabel,
-  placeholder = "Isi…",
+  placeholder = "—",
   className = "",
 }: {
   value: string;
@@ -106,7 +94,9 @@ function EditLine({
     <input
       key={value}
       defaultValue={value}
+      name={ariaLabel}
       aria-label={ariaLabel}
+      title={value || undefined}
       placeholder={placeholder}
       onBlur={(e) => {
         const v = e.target.value.trim();
@@ -119,20 +109,137 @@ function EditLine({
           e.currentTarget.blur();
         }
       }}
-      className={`min-w-0 flex-1 rounded-md border-b border-transparent bg-transparent px-1 py-0.5 text-[12px] leading-[1.45] text-white/85 outline-none transition-colors placeholder:text-white/20 hover:border-white/10 focus:border-[color:var(--spectral-violet)]/60 focus:bg-white/[0.04] ${
+      className={`w-full min-w-0 flex-1 rounded-md border-b border-transparent bg-transparent px-1 py-0.5 text-[12.5px] leading-[1.45] text-[var(--chat-text)]/90 outline-none transition-colors placeholder:text-[var(--chat-muted)] hover:border-white/10 focus:border-[var(--chat-accent)]/60 focus:bg-[var(--chat-raised)] ${
         align === "right" ? "text-right" : "text-left"
       } ${className}`}
     />
   );
 }
 
+/** Tooltip penjelasan singkat; dirender lewat portal agar tidak terpotong panel. */
+function Hint({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<{ left: number; top: number; bottom: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+
+  const show = () => {
+    const r = btnRef.current?.getBoundingClientRect();
+    if (r) setAnchor({ left: r.left, top: r.top, bottom: r.bottom });
+    setOpen(true);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    const onDown = (e: PointerEvent) => {
+      if (!btnRef.current?.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
+
+  let style: React.CSSProperties | undefined;
+  if (open && anchor && typeof window !== "undefined") {
+    const width = Math.min(240, window.innerWidth - 16);
+    const above = anchor.bottom + 96 > window.innerHeight;
+    style = {
+      position: "fixed",
+      left: Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8)),
+      top: above ? anchor.top - 6 : anchor.bottom + 6,
+      width,
+      transform: above ? "translateY(-100%)" : undefined,
+    };
+  }
+
+  return (
+    <span className="inline-flex shrink-0">
+      <button
+        ref={btnRef}
+        type="button"
+        aria-label="Penjelasan bagian"
+        aria-expanded={open}
+        onClick={show}
+        onMouseEnter={show}
+        onMouseLeave={() => setOpen(false)}
+        onFocus={show}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setOpen(false);
+        }}
+        className="flex size-4 items-center justify-center rounded-full text-[var(--chat-muted)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-secondary)]"
+      >
+        <Info className="size-3" />
+      </button>
+      {open &&
+        style &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <span
+            role="tooltip"
+            style={style}
+            className="pointer-events-none z-[70] rounded-lg border border-white/12 bg-[#11141c] px-3 py-2 text-left text-[11.5px] leading-[1.5] text-[#d5d9e2] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.7)]"
+          >
+            {text}
+          </span>,
+          document.body,
+        )}
+    </span>
+  );
+}
+
+/** Satu seksi berkas: nomor urut di gutter, isi di kolom kanan. */
+function Section({
+  index,
+  title,
+  hint,
+  aside,
+  children,
+}: {
+  index: string;
+  title: string;
+  hint?: string;
+  aside?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="grid grid-cols-[20px_minmax(0,1fr)] gap-x-2.5 border-t border-[var(--chat-line)] px-4 py-3">
+      <span className="pt-[3px] font-mono text-[10px] tabular-nums text-[var(--chat-muted)]">
+        {index}
+      </span>
+      <div className="min-w-0">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="flex items-center gap-1 text-[12px] text-[var(--chat-secondary)]">
+            {title}
+            {hint && <Hint text={hint} />}
+          </h3>
+          {aside}
+        </div>
+        <div className="mt-1.5">{children}</div>
+      </div>
+    </section>
+  );
+}
+
 function ProfileRow({
   label,
+  hint,
   field,
   listField,
   onCommit,
 }: {
   label: string;
+  hint: string;
   field?: DiscoveryField;
   listField?: DiscoveryListField;
   onCommit: (next: { value: string; status: DiscoveryStatus }) => void;
@@ -141,12 +248,15 @@ function ProfileRow({
   const shown = listField ? listField.value.join(", ") : (field?.value ?? "");
   const status: DiscoveryStatus = listField ? listField.status : (field?.status ?? "unknown");
   return (
-    <div className="flex items-center gap-2 py-1">
-      <span className="w-[74px] shrink-0 text-[11px] text-white/35">{label}</span>
+    <div className="flex items-center gap-2 py-0.5">
+      <span className="flex w-[96px] shrink-0 items-center gap-1 text-[12px] text-[var(--chat-muted)]">
+        {label}
+        <Hint text={hint} />
+      </span>
       <EditLine
         value={shown}
         ariaLabel={label}
-        placeholder={isList ? "pisahkan dengan koma" : "—"}
+        placeholder={isList ? "pisah dengan koma" : "—"}
         onCommit={(v) =>
           onCommit({
             value: v,
@@ -162,14 +272,12 @@ function ProfileRow({
 /** Daftar yang bisa diedit: ubah, hapus, atau tambah item baru. */
 function EditableList({
   title,
-  icon: Icon,
   items,
   empty,
   addLabel,
   onChange,
 }: {
   title: string;
-  icon: typeof Target;
   items: DiscoveryItem[];
   empty: string;
   addLabel: string;
@@ -194,38 +302,32 @@ function EditableList({
   };
 
   return (
-    <section className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
-      <div className="flex items-center gap-2">
-        <Icon className="size-3.5 text-white/40" aria-hidden />
-        <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/45">{title}</span>
-      </div>
-      <div className="mt-2 space-y-1.5">
-        {items.length === 0 && <Empty text={empty} />}
-        {items.map((item, i) => (
-          <div key={`${item.value}-${i}`} className="flex items-start gap-1.5">
-            <EditLine
-              value={item.value}
-              align="left"
-              ariaLabel={`${title} ${i + 1}`}
-              placeholder="Isi…"
-              onCommit={(v) => commitItem(i, v)}
-            />
-            <Badge status={item.status} />
-            {onChange && (
-              <button
-                type="button"
-                onClick={() => removeItem(i)}
-                aria-label={`Hapus ${title} ${i + 1}`}
-                className="mt-0.5 shrink-0 rounded-md p-1 text-white/25 transition-colors hover:bg-white/[0.06] hover:text-white/70"
-              >
-                <X className="size-3" />
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
+    <div className="space-y-1">
+      {items.length === 0 && <Empty text={empty} />}
+      {items.map((item, i) => (
+        <div key={`${item.value}-${i}`} className="flex items-start gap-1.5">
+          <EditLine
+            value={item.value}
+            align="left"
+            ariaLabel={`${title} ${i + 1}`}
+            placeholder="Isi"
+            onCommit={(v) => commitItem(i, v)}
+          />
+          <Badge status={item.status} />
+          {onChange && (
+            <button
+              type="button"
+              onClick={() => removeItem(i)}
+              aria-label={`Hapus ${title} ${i + 1}`}
+              className="mt-0.5 shrink-0 rounded-md p-1 text-[var(--chat-muted)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)]"
+            >
+              <X className="size-3" />
+            </button>
+          )}
+        </div>
+      ))}
       {onChange && (
-        <div className="mt-2 flex items-center gap-1.5 border-t border-white/[0.06] pt-2">
+        <div className="mt-1.5 flex items-center gap-1.5">
           <input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -234,77 +336,93 @@ function EditableList({
             }}
             placeholder={addLabel}
             aria-label={addLabel}
-            className="min-w-0 flex-1 rounded-md bg-white/[0.03] px-2 py-1 text-[11.5px] text-white/80 outline-none placeholder:text-white/25 focus:bg-white/[0.06]"
+            className="min-w-0 flex-1 rounded-md bg-[var(--chat-raised)]/60 px-2 py-1 text-[12px] text-[var(--chat-text)]/85 outline-none placeholder:text-[var(--chat-muted)] focus:bg-[var(--chat-raised)]"
           />
           <button
             type="button"
             onClick={addItem}
             disabled={!draft.trim()}
             aria-label={addLabel}
-            className="shrink-0 rounded-md p-1 text-white/40 transition-colors hover:bg-white/[0.06] hover:text-white/80 disabled:opacity-30"
+            className="shrink-0 rounded-md p-1 text-[var(--chat-muted)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)] disabled:opacity-30"
           >
             <Plus className="size-3.5" />
           </button>
         </div>
       )}
-    </section>
+    </div>
   );
 }
 
-/** Peluang solusi: kartu bernomor, lebih menonjol daripada daftar biasa. */
-function OpportunityList({ items, onChange }: { items: DiscoveryItem[]; onChange?: (n: DiscoveryItem[]) => void }) {
+/** Peluang solusi: daftar bernomor yang bisa diedit. */
+function OpportunityList({
+  items,
+  onChange,
+}: {
+  items: DiscoveryItem[];
+  onChange?: (n: DiscoveryItem[]) => void;
+}) {
   return (
-    <section className="overflow-hidden rounded-xl border border-[color:var(--spectral-cyan)]/20 bg-[linear-gradient(180deg,rgba(120,180,255,0.07),rgba(255,255,255,0.02))] p-3.5">
-      <div className="flex items-center gap-2">
-        <span className="flex size-5 items-center justify-center rounded-md bg-[linear-gradient(135deg,var(--spectral-cyan),var(--spectral-violet))]">
-          <Lightbulb className="size-3 text-[#08090f]" aria-hidden />
-        </span>
-        <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/55">
-          Peluang solusi
-        </span>
-        {items.length > 0 && (
-          <span className="ml-auto rounded-full bg-white/[0.06] px-2 py-0.5 font-mono text-[9.5px] text-white/45">
-            {items.length}
+    <div className="space-y-1.5">
+      {items.length === 0 && (
+        <Empty text="Peluang solusi muncul setelah masalah dan tujuan jelas." />
+      )}
+      {items.map((item, i) => (
+        <div key={`${item.value}-${i}`} className="flex items-start gap-2">
+          <span className="mt-[3px] font-mono text-[10px] tabular-nums text-[var(--chat-muted)]">
+            {String(i + 1).padStart(2, "0")}
           </span>
-        )}
-      </div>
-      <div className="mt-2.5 space-y-2">
-        {items.length === 0 && <Empty text="Peluang solusi muncul setelah masalah dan tujuan jelas." />}
-        {items.map((item, i) => (
-          <div
-            key={`${item.value}-${i}`}
-            className="group flex items-start gap-2.5 rounded-lg border border-white/[0.06] bg-black/25 p-2.5 transition-colors hover:border-[color:var(--spectral-cyan)]/35 hover:bg-black/35"
-          >
-            <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full border border-[color:var(--spectral-cyan)]/30 font-mono text-[10px] text-[color:var(--spectral-cyan)]/90">
-              {i + 1}
-            </span>
-            <div className="min-w-0 flex-1">
-              <EditLine
-                value={item.value}
-                align="left"
-                ariaLabel={`Peluang solusi ${i + 1}`}
-                placeholder="Isi…"
-                onCommit={(v) => {
-                  if (!onChange) return;
-                  const next = items.filter((_, idx) => idx !== i);
-                  if (v) next.splice(i, 0, { value: v, status: "confirmed" });
-                  onChange(next);
-                }}
-                className="text-[12.5px] text-white/85"
-              />
-              {item.evidence && (
-                <p className="mt-0.5 px-1 text-[10.5px] leading-[1.45] text-white/30">{item.evidence}</p>
+          <div className="min-w-0 flex-1">
+            <EditLine
+              value={item.value}
+              align="left"
+              ariaLabel={`Peluang solusi ${i + 1}`}
+              placeholder="Isi"
+              onCommit={(v) => {
+                if (!onChange) return;
+                const next = items.filter((_, idx) => idx !== i);
+                if (v) next.splice(i, 0, { value: v, status: "confirmed" });
+                onChange(next);
+              }}
+            />
+            <div className="mt-0.5 flex items-start justify-between gap-2 px-1">
+              {item.evidence ? (
+                <p className="min-w-0 break-words text-[11px] leading-[1.45] text-[var(--chat-muted)]">
+                  {item.evidence}
+                </p>
+              ) : (
+                <span />
               )}
+              <Badge status={item.status} />
             </div>
-            <Badge status={item.status} />
           </div>
-        ))}
-      </div>
-    </section>
+        </div>
+      ))}
+    </div>
   );
 }
 
-export default function BusinessIntelligencePanel({ state, loading, className = "", onChange }: Props) {
+function TextRows({ items, empty }: { items: DiscoveryItem[]; empty: string }) {
+  if (items.length === 0) return <Empty text={empty} />;
+  return (
+    <div className="space-y-1">
+      {items.slice(0, 6).map((item, i) => (
+        <div key={`${item.value}-${i}`} className="flex items-start justify-between gap-2">
+          <span className="text-[12.5px] leading-[1.5] text-[var(--chat-text)]/80">
+            {item.value}
+          </span>
+          <Badge status={item.status} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function BusinessIntelligencePanel({
+  state,
+  loading,
+  className = "",
+  onChange,
+}: Props) {
   const stageIndex = state ? STAGES.findIndex((s) => s.key === state.discovery_stage) : -1;
   const stageLabel = stageIndex >= 0 ? STAGES[stageIndex].label : STAGES[0].label;
   const progress = stageIndex <= 0 ? 0 : (stageIndex / (STAGES.length - 1)) * 100;
@@ -317,65 +435,71 @@ export default function BusinessIntelligencePanel({ state, loading, className = 
     onChange(next);
   };
 
-  const setProfile = (key: keyof DiscoveryState["business_profile"], field: DiscoveryField | DiscoveryListField) => {
+  const setProfile = (
+    key: keyof DiscoveryState["business_profile"],
+    field: DiscoveryField | DiscoveryListField,
+  ) => {
     patch((next) => {
       (next.business_profile as Record<string, DiscoveryField | DiscoveryListField>)[key] = field;
     });
   };
 
   return (
-    <div className={`space-y-3 ${className}`}>
-      <section className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/45">
-            Discovery
+    <div
+      className={`rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] ${className}`}
+    >
+      <div className="px-4 pb-3 pt-3.5">
+        <div className="flex items-center gap-2">
+          <h2 className="text-[13px] font-medium text-[var(--chat-text)]">Berkas kerja</h2>
+          {loading && (
+            <Loader2 className="size-3 animate-spin text-[var(--chat-muted)]" aria-hidden />
+          )}
+          <span className="ml-auto inline-flex items-center gap-1.5 text-[11.5px] text-[var(--chat-secondary)]">
+            <span className="size-1.5 rounded-full bg-[var(--chat-accent)]" />
+            {stageLabel}
           </span>
-          {loading && <Loader2 className="size-3 animate-spin text-white/40" aria-hidden />}
         </div>
-        <p className="mt-1.5 text-[13px] font-medium text-white/85">{stageLabel}</p>
-        <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10">
+        <div className="mt-2.5 h-0.5 overflow-hidden rounded-full bg-white/10">
           <div
-            className="h-full rounded-full bg-[linear-gradient(90deg,var(--spectral-cyan),var(--spectral-violet))] transition-[width] duration-500"
+            className="h-full rounded-full bg-[var(--chat-accent)]/70 transition-[width] duration-500"
             style={{ width: `${Math.max(4, progress)}%` }}
           />
         </div>
-        <p className="mt-2 text-[11px] leading-[1.5] text-white/35">
-          {onChange
-            ? "Klik teks mana pun untuk mengoreksi. Perubahan langsung dipakai di sesi ini."
-            : "Diperbarui dari kelengkapan informasi, bukan jumlah pesan."}
-        </p>
-      </section>
+      </div>
 
-      <section className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
-        <div className="flex items-center gap-2">
-          <Building2 className="size-3.5 text-white/40" aria-hidden />
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/45">
-            Profil bisnis
-          </span>
-        </div>
-        <div className="mt-2 divide-y divide-white/[0.05]">
+      <Section
+        index="01"
+        title="Profil bisnis"
+        hint="Identitas inti bisnis: nama, industri, model pendapatan, skala, produk/jasa, dan pelanggan yang dilayani."
+      >
+        <div className="divide-y divide-[var(--chat-line)]">
           <ProfileRow
             label="Nama"
+            hint="Nama resmi atau nama dagang yang dikenal pelanggan."
             field={profile.business_name}
             onCommit={(f) => setProfile("business_name", f)}
           />
           <ProfileRow
             label="Industri"
+            hint="Bidang usaha utama, misalnya F&B, ritel, jasa, manufaktur, atau pendidikan."
             field={profile.industry}
             onCommit={(f) => setProfile("industry", f)}
           />
           <ProfileRow
             label="Model"
+            hint="Cara bisnis menghasilkan uang: penjualan produk, langganan, jasa per proyek, komisi, dan sebagainya."
             field={profile.business_model}
             onCommit={(f) => setProfile("business_model", f)}
           />
           <ProfileRow
             label="Skala"
+            hint="Ukuran operasi saat ini: jumlah cabang, karyawan, pelanggan, atau omzet kasar."
             field={profile.business_scale}
             onCommit={(f) => setProfile("business_scale", f)}
           />
           <ProfileRow
             label="Produk / jasa"
+            hint="Yang dijual ke pelanggan. Pisahkan beberapa item dengan koma."
             listField={profile.products_services}
             onCommit={(f) =>
               setProfile("products_services", {
@@ -389,6 +513,7 @@ export default function BusinessIntelligencePanel({ state, loading, className = 
           />
           <ProfileRow
             label="Pelanggan"
+            hint="Siapa pembeli atau pengguna utama. Pisahkan beberapa segmen dengan koma."
             listField={profile.target_customers}
             onCommit={(f) =>
               setProfile("target_customers", {
@@ -401,129 +526,103 @@ export default function BusinessIntelligencePanel({ state, loading, className = 
             }
           />
         </div>
-        {!state && (
-          <p className="mt-2 text-[11px] leading-[1.5] text-white/25">
-            Boleh diisi sekarang, atau biarkan terisi otomatis dari percakapan.
-          </p>
-        )}
-      </section>
+      </Section>
 
-      <EditableList
+      <Section
+        index="02"
         title="Tantangan"
-        icon={CircleAlert}
-        items={(state ?? EMPTY_STATE).business_challenges}
-        empty="Belum ada masalah yang teridentifikasi."
-        addLabel="Tambah tantangan"
-        onChange={onChange && ((next) => patch((s) => void (s.business_challenges = next)))}
-      />
+        hint="Hambatan operasional yang Anda sebutkan, beserta bagian proses yang paling terasa dampaknya."
+      >
+        <EditableList
+          title="Tantangan"
+          items={(state ?? EMPTY_STATE).business_challenges}
+          empty="Belum ada masalah yang teridentifikasi."
+          addLabel="Tambah tantangan"
+          onChange={onChange && ((next) => patch((s) => void (s.business_challenges = next)))}
+        />
+      </Section>
 
-      <section className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
-        <div className="flex items-center gap-2">
-          <Target className="size-3.5 text-white/40" aria-hidden />
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/45">
-            Tujuan
-          </span>
-        </div>
-        <div className="mt-2 space-y-1.5">
-          {(state ?? EMPTY_STATE).business_objectives.length === 0 ? (
-            <Empty text="Belum ada target bisnis yang disebut." />
-          ) : (
-            (state ?? EMPTY_STATE).business_objectives.slice(0, 6).map((item) => (
-              <div key={item.value} className="flex items-start justify-between gap-2">
-                <span className="text-[12px] leading-[1.5] text-white/75">{item.value}</span>
-                <Badge status={item.status} />
-              </div>
-            ))
-          )}
-        </div>
-      </section>
+      <Section
+        index="03"
+        title="Tujuan"
+        hint="Hasil bisnis yang ingin dicapai, misalnya hemat waktu, naik omzet, atau mengurangi kesalahan manual."
+      >
+        <TextRows
+          items={(state ?? EMPTY_STATE).business_objectives}
+          empty="Belum ada target bisnis yang disebut."
+        />
+      </Section>
 
-      <section className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
-        <div className="flex items-center gap-2">
-          <Workflow className="size-3.5 text-white/40" aria-hidden />
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/45">
-            Alur &amp; sistem
-          </span>
-        </div>
-        <div className="mt-2 space-y-1.5">
-          {[...(state ?? EMPTY_STATE).current_workflows, ...(state ?? EMPTY_STATE).existing_systems]
-            .length === 0 ? (
-            <Empty text="Belum ada info soal proses atau sistem yang dipakai." />
-          ) : (
-            [...(state ?? EMPTY_STATE).current_workflows, ...(state ?? EMPTY_STATE).existing_systems]
-              .slice(0, 6)
-              .map((item, i) => (
-                <div key={`${item.value}-${i}`} className="flex items-start justify-between gap-2">
-                  <span className="text-[12px] leading-[1.5] text-white/75">{item.value}</span>
-                  <Badge status={item.status} />
-                </div>
-              ))
-          )}
-        </div>
-      </section>
+      <Section
+        index="04"
+        title="Alur &amp; sistem"
+        hint="Cara kerja saat ini dan alat yang dipakai: langkah proses, aplikasi, spreadsheet, atau komunikasi antar tim."
+      >
+        <TextRows
+          items={[
+            ...(state ?? EMPTY_STATE).current_workflows,
+            ...(state ?? EMPTY_STATE).existing_systems,
+          ]}
+          empty="Belum ada info soal proses atau sistem yang dipakai."
+        />
+      </Section>
 
-      <OpportunityList
-        items={(state ?? EMPTY_STATE).technology_opportunities}
-        onChange={onChange && ((next) => patch((s) => void (s.technology_opportunities = next)))}
-      />
+      <Section
+        index="05"
+        title="Peluang solusi"
+        hint="Titik perbaikan yang layak diotomasi atau disederhanakan, dari masalah dan tujuan yang sudah jelas."
+      >
+        <OpportunityList
+          items={(state ?? EMPTY_STATE).technology_opportunities}
+          onChange={onChange && ((next) => patch((s) => void (s.technology_opportunities = next)))}
+        />
+      </Section>
 
       {state && state.recommendations.length > 0 && (
-        <section className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
-          <div className="flex items-center gap-2">
-            <Sparkles className="size-3.5 text-white/40" aria-hidden />
-            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/45">
-              Rekomendasi
-            </span>
-          </div>
-          <div className="mt-2 space-y-2.5">
+        <Section index="06" title="Rekomendasi">
+          <div className="space-y-2">
             {state.recommendations.slice(0, 3).map((rec) => (
-              <div key={rec.name} className="rounded-lg bg-black/25 p-2.5">
-                <p className="text-[12.5px] font-medium text-white/85">{rec.name}</p>
+              <div key={rec.name} className="rounded-lg bg-[var(--chat-raised)]/60 p-2.5">
+                <p className="text-[12.5px] font-medium text-[var(--chat-text)]/90">{rec.name}</p>
                 {rec.problem && (
-                  <p className="mt-0.5 text-[11px] leading-[1.5] text-white/45">{rec.problem}</p>
+                  <p className="mt-0.5 text-[11.5px] leading-[1.5] text-[var(--chat-muted)]">
+                    {rec.problem}
+                  </p>
                 )}
                 {(rec.complexity || rec.cost_category || rec.priority) && (
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {rec.complexity && (
-                      <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] text-white/50">
-                        Kompleksitas: {rec.complexity}
-                      </span>
-                    )}
-                    {rec.cost_category && (
-                      <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] text-white/50">
-                        Biaya: {rec.cost_category}
-                      </span>
-                    )}
-                    {rec.priority && (
-                      <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] text-white/50">
-                        Prioritas: {rec.priority}
-                      </span>
-                    )}
-                  </div>
+                  <p className="mt-1 font-mono text-[10.5px] tabular-nums text-[var(--chat-muted)]">
+                    {[
+                      rec.complexity && `kompleksitas ${rec.complexity}`,
+                      rec.cost_category && `biaya ${rec.cost_category}`,
+                      rec.priority && `prioritas ${rec.priority}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
                 )}
               </div>
             ))}
           </div>
-        </section>
+        </Section>
       )}
 
       {state && state.open_questions.length > 0 && (
-        <section className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
-          <div className="flex items-center gap-2">
-            <HelpCircle className="size-3.5 text-white/40" aria-hidden />
-            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/45">
-              Perlu dikonfirmasi
-            </span>
-          </div>
-          <ul className="mt-2 space-y-1">
+        <Section index={state.recommendations.length > 0 ? "07" : "06"} title="Perlu dikonfirmasi">
+          <ul className="space-y-1">
             {state.open_questions.slice(0, 5).map((q) => (
-              <li key={q} className="text-[11.5px] leading-[1.5] text-white/55">
+              <li key={q} className="text-[12px] leading-[1.5] text-[var(--chat-secondary)]">
                 {q}
               </li>
             ))}
           </ul>
-        </section>
+        </Section>
       )}
+
+      <p className="border-t border-[var(--chat-line)] px-4 py-2.5 text-[11.5px] leading-[1.5] text-[var(--chat-muted)]">
+        {onChange
+          ? "Klik teks mana pun untuk mengoreksi. Perubahan langsung dipakai di sesi ini."
+          : "Diperbarui dari kelengkapan informasi, bukan jumlah pesan."}
+      </p>
     </div>
   );
 }

@@ -179,11 +179,23 @@ class KnowledgeEntryRequest(BaseModel):
     content: str = Field(min_length=1, max_length=10000)
     tags: list[str] | None = Field(default=None, max_length=20)
     is_active: bool | None = True
+    # Pisahkan KB template sistem ('builtin', default) dari KB bisnis klien.
+    scope: str | None = Field(default=None, max_length=64)
 
     @field_validator("title", "content")
     @classmethod
     def strip_fields(cls, v: str) -> str:
         return v.strip()
+
+    @field_validator("scope")
+    @classmethod
+    def check_scope(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = v.strip().lower()
+        if v and not re.match(r"^[a-z0-9_-]{1,64}$", v):
+            raise ValueError("Invalid scope (lowercase, a-z0-9_-)")
+        return v or None
 
 
 def get_current_admin(request: Request) -> str:
@@ -1020,7 +1032,7 @@ def admin_reindex_knowledge(request: Request, admin: str = Depends(get_current_a
         if not content.strip():
             continue
         try:
-            n = KnowledgeService.index_entry(e["id"], content)
+            n = KnowledgeService.index_entry(e["id"], content, e.get("title", ""))
             plan.append({"id": e["id"], "title": e.get("title", ""), "chunks": n})
         except Exception as ex:
             audit_log(admin, "knowledge_reindex_failed", target=str(e.get("id")), detail=str(ex), ip=ip)
@@ -1099,8 +1111,8 @@ def get_knowledge_categories(admin: str = Depends(get_current_admin)):
 
 
 @router.get("/knowledge/entries")
-def get_knowledge_entries(category: str | None = None, admin: str = Depends(get_current_admin)):
-    return DatabaseService.get_knowledge_entries(category)
+def get_knowledge_entries(category: str | None = None, scope: str | None = None, admin: str = Depends(get_current_admin)):
+    return DatabaseService.get_knowledge_entries(category, scope=scope)
 
 
 @router.post("/knowledge/entries")
@@ -1108,12 +1120,16 @@ def save_knowledge_entry(payload: KnowledgeEntryRequest, request: Request, admin
     ip = get_client_ip(request)
     enforce_rate_limit(f"admin:knowledge:{ip}", 30, 60)
     data = payload.model_dump()
+    # 'builtin' = default kolom DB; jangan kirim key-nya supaya impor tetap
+    # jalan walau migrasi scope belum dijalankan.
+    if not data.get("scope") or data["scope"] == "builtin":
+        data.pop("scope", None)
     saved = DatabaseService.create_or_update_knowledge_entry(data)
     # Index synchronously - serverless runtimes (Vercel) kill background tasks
     # after the response is sent.
     index_error = None
     try:
-        KnowledgeService.index_entry(saved["id"], saved["content"])
+        KnowledgeService.index_entry(saved["id"], saved["content"], saved.get("title", ""))
     except Exception as e:
         index_error = str(e)
         logger.warning(f"Warning: indexing failed for entry {saved.get('id')}: {e}")
@@ -1269,18 +1285,20 @@ def admin_import_bulk(payload: BulkImportRequest, request: Request, admin: str =
                 if not title or not content:
                     continue
                 try:
-                    saved = DatabaseService.create_or_update_knowledge_entry(
-                        {
-                            "id": ent.get("id"),
-                            "category_id": cat_id,
-                            "title": title,
-                            "content": content,
-                            "tags": ent.get("tags") or [],
-                            "is_active": ent.get("is_active", True),
-                        }
-                    )
+                    scope = str(ent.get("scope") or "builtin").strip().lower()[:64] or "builtin"
+                    row = {
+                        "id": ent.get("id"),
+                        "category_id": cat_id,
+                        "title": title,
+                        "content": content,
+                        "tags": ent.get("tags") or [],
+                        "is_active": ent.get("is_active", True),
+                    }
+                    if scope != "builtin":  # default DB = builtin
+                        row["scope"] = scope
+                    saved = DatabaseService.create_or_update_knowledge_entry(row)
                     with contextlib.suppress(Exception):
-                        KnowledgeService.index_entry(saved["id"], saved["content"])
+                        KnowledgeService.index_entry(saved["id"], saved["content"], saved.get("title", ""))
                     knowledge_applied += 1
                 except Exception as e:
                     errors.setdefault("knowledge_entries", "")

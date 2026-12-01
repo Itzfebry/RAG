@@ -131,6 +131,25 @@ def _normalize_brief(raw: dict[str, Any]) -> dict[str, Any]:
         if len(integrations) >= 8:
             break
 
+    metrics = []
+    for item in raw.get("success_metrics") or []:
+        if not isinstance(item, dict):
+            text = _clean(item, 160)
+            if text:
+                metrics.append({"metric": text, "baseline": "", "target": "", "how_to_measure": ""})
+            continue
+        metric = _clean(item.get("metric"), 160)
+        if metric:
+            metrics.append(
+                {
+                    "metric": metric,
+                    "baseline": _clean(item.get("baseline"), 120),
+                    "target": _clean(item.get("target"), 120),
+                    "how_to_measure": _clean(item.get("how_to_measure"), 160),
+                }
+            )
+        if len(metrics) >= 6:
+            break
     return {
         "project_title": _clean(raw.get("project_title"), 120) or "Proyek baru",
         "problem": _clean(raw.get("problem"), 900),
@@ -145,6 +164,9 @@ def _normalize_brief(raw: dict[str, Any]) -> dict[str, Any]:
             "timeline": _clean(estimate.get("timeline"), 120),
             "note": _clean(estimate.get("note"), 300),
         },
+        "success_metrics": metrics,
+        "assumptions": _clean_list(raw.get("assumptions"), max_items=6),
+        "out_of_scope": _clean_list(raw.get("out_of_scope"), max_items=6),
         "risks": _clean_list(raw.get("risks")),
         "next_steps": _clean_list(raw.get("next_steps")),
     }
@@ -365,8 +387,13 @@ _DISCOVERY_STATE_SYSTEM_PROMPT = (
     "Aturan status: 'confirmed' = klien menyebut eksplisit; 'inferred' = kesimpulan wajar dari ucapan "
     "klien; 'unknown' = belum ada info; 'needs_validation' = perlu dikonfirmasi. "
     "Jangan mengarang nama bisnis, angka, anggaran, atau sistem yang tidak disebut. "
+    "business_challenges hanya diisi bila klien benar-benar menyebut masalah atau kendala; "
+    "niat membangun produk baru bukan masalah bisnis. "
     "Jangan memaksakan solusi AI: technology_opportunities/recommendations boleh berupa perbaikan proses, "
     "website, aplikasi, CRM, ERP, otomasi, integrasi, analitik, atau AI. "
+    "recommendations dan technology_opportunities hanya diisi bila klien sudah menyebut kebutuhan/masalah "
+    "yang cukup; jangan mengarang solusi atau stack teknologi dari niat membangun produk. "
+    "open_questions hanya berisi pertanyaan yang BELUM dijawab klien; jangan memasukkan ulang yang sudah terjawab. "
     "Skema: "
     '{"business_profile": {"business_name": {"value": str, "status": str, "evidence": str}, '
     '"industry": {...}, "business_model": {...}, '
@@ -421,6 +448,18 @@ def _brief_to_markdown(brief: dict[str, Any], name: str, contact_channel: str, c
     estimate_bits = [x for x in (estimate.get("range"), estimate.get("timeline")) if x]
     estimate_line = " · ".join(estimate_bits) if estimate_bits else "Akan dikonfirmasi tim"
 
+    def _metric_line(m: dict) -> str:
+        bits = [x for x in (m.get("baseline") or "belum diukur", m.get("target") or "perlu ditetapkan") if x]
+        line = f"- **{m['metric']}**: " + " -> ".join(bits)
+        if m.get("how_to_measure"):
+            line += f" (ukur: {m['how_to_measure']})"
+        return line
+
+    metrics_block = (
+        "\n".join(_metric_line(m) for m in brief["success_metrics"])
+        if brief["success_metrics"]
+        else "- (belum ada metrik yang disepakati)"
+    )
     next_steps = "\n".join(f"{i + 1}. {x}" for i, x in enumerate(brief["next_steps"])) or "1. Konfirmasi lingkup dan jadwal."
 
     return (
@@ -441,9 +480,15 @@ def _brief_to_markdown(brief: dict[str, Any], name: str, contact_channel: str, c
         f"{integrations}\n\n"
         "## Lingkup awal\n"
         f"{bullets(brief['suggested_scope'])}\n\n"
+        "## Ukuran keberhasilan\n"
+        f"{metrics_block}\n\n"
         "## Estimasi\n"
         f"{estimate_line}\n"
         f"{estimate.get('note') or ''}\n\n"
+        "## Asumsi\n"
+        f"{bullets(brief['assumptions'])}\n\n"
+        "## Di luar lingkup\n"
+        f"{bullets(brief['out_of_scope'])}\n\n"
         "## Risiko & catatan\n"
         f"{bullets(brief['risks'])}\n\n"
         "## Langkah berikutnya\n"
@@ -458,11 +503,18 @@ _BRIEF_SYSTEM_PROMPT = (
     "Balas HANYA dengan satu objek JSON valid, tanpa markdown, tanpa penjelasan. "
     "Gunakan Bahasa Indonesia. Jangan mengarang angka atau komitmen yang tidak disebut klien; "
     "untuk estimasi, tulis rentang kasar dan tandai bahwa itu perlu konfirmasi. "
+    "problem dan goals hanya dari ucapan klien: bila klien hanya menyebut ingin membangun sesuatu, "
+    "tulis problem sebagai kebutuhan ('ingin membuat aplikasi X'), jangan mengarang masalah operasional, "
+    "akar masalah, kerugian, atau risiko yang tidak disebut. "
+    "success_metrics: baseline dan target hanya dari ucapan klien; yang belum disebut tulis "
+    "'belum ditetapkan' atau 'perlu ditetapkan', jangan dikarang. "
     "Skema JSON yang wajib dipakai: "
     '{"project_title": str, "problem": str, "goals": [str], "current_stack": [str], '
     '"data_available": [str], "recommended_solution": str, '
     '"integrations": [{"name": str, "why": str}], "suggested_scope": [str], '
-    '"estimate": {"range": str, "timeline": str, "note": str}, "risks": [str], "next_steps": [str]}'
+    '"estimate": {"range": str, "timeline": str, "note": str}, '
+    '"success_metrics": [{"metric": str, "baseline": str, "target": str, "how_to_measure": str}], '
+    '"assumptions": [str], "out_of_scope": [str], "risks": [str], "next_steps": [str]}'
 )
 
 

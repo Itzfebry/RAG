@@ -264,8 +264,23 @@ ENTRIES = [
 
 
 def _category_map() -> dict[str, str]:
-    cats = supabase_client.table("knowledge_categories").select("id, slug").execute().data or []
-    return {c["slug"]: c["id"] for c in cats}
+    """slug -> id kategori. Supabase bila tersedia, fallback kategori lokal."""
+    if supabase_client:
+        cats = supabase_client.table("knowledge_categories").select("id, slug").execute().data or []
+        return {c["slug"]: c["id"] for c in cats}
+    return {c["slug"]: c["slug"] for c in DatabaseService.get_knowledge_categories()}
+
+
+def _ensure_local_categories() -> None:
+    """Tulis kategori agensi ke JSON lokal supaya panel admin bisa menampilkannya."""
+    from backend.database.db import _read_local_json, _write_local_json
+
+    cats = _read_local_json("knowledge_categories.json", [])
+    have = {c.get("slug") for c in cats}
+    for c in CATEGORIES:
+        if c["slug"] not in have:
+            cats.append({"id": c["slug"], **c})
+    _write_local_json("knowledge_categories.json", cats)
 
 
 def _entry_category_slug(entry: dict) -> str:
@@ -277,14 +292,18 @@ def _entry_category_slug(entry: dict) -> str:
 
 def main() -> int:
     print(f"Provider embedding: {EMBEDDING_PROVIDER} | dim: {EMBEDDING_DIM}")
-    if EMBEDDING_PROVIDER == "off" or not supabase_client:
-        print("ABORT: provider off / Supabase tidak terkonfigurasi (embedding butuh Supabase).")
-        return 1
+    if EMBEDDING_PROVIDER == "off":
+        print("Catatan: EMBEDDING_PROVIDER=off - entry tersimpan tapi tanpa embedding (keyword fallback).")
+    if not supabase_client:
+        print("Catatan: Supabase tidak terkonfigurasi - menulis ke data/storage lokal (tanpa embedding).")
+        _ensure_local_categories()
 
     # 1) Kategori agensi (idempoten per slug).
     cat_id = _category_map()
     for c in CATEGORIES:
         if c["slug"] not in cat_id:
+            if not supabase_client:
+                continue
             row = (
                 supabase_client.table("knowledge_categories")
                 .insert({"slug": c["slug"], "name": c["name"], "description": c["description"]})
@@ -308,19 +327,25 @@ def main() -> int:
             "tags": tags,
             "is_active": True,
         }
+        if not supabase_client:
+            payload["category_slug"] = slug
         if prior and prior.get("id"):
             payload["id"] = prior["id"]
             updated += 1
         else:
             created += 1
         saved = DatabaseService.create_or_update_knowledge_entry(payload)
-        KnowledgeService.index_entry(saved["id"], saved["content"])
+        if supabase_client:
+            KnowledgeService.index_entry(saved["id"], saved["content"], saved.get("title", ""))
         print(f"  {'~' if prior else '+'} {title}")
 
-    # 3) Nonaktifkan entry di luar kategori agensi (knowledge produk chat lama
-    #    dan konteks personal pemilik).
+    # 3) Nonaktifkan entry template di luar kategori agensi (knowledge produk
+    #    chat lama dan konteks personal pemilik). Entry scope lain (bisnis klien)
+    #    tidak disentuh.
     deactivated = 0
     for entry in DatabaseService.get_knowledge_entries() or []:
+        if str(entry.get("scope") or "builtin") != "builtin":
+            continue
         if _entry_category_slug(entry) in AGENCY_SLUGS:
             continue
         if entry.get("is_active") is False:

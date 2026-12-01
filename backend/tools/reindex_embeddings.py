@@ -18,6 +18,7 @@ try:
         KnowledgeService,
         chunk_text,
         embedding_metadata,
+        indexed_text,
         supabase_client,
     )
 except ImportError:
@@ -28,6 +29,7 @@ except ImportError:
         KnowledgeService,
         chunk_text,
         embedding_metadata,
+        indexed_text,
         supabase_client,
     )
 
@@ -54,7 +56,7 @@ def main() -> int:
     # 1) Embed SEMUA dulu - validasi sebelum menyentuh database.
     plan = []
     for e in entries:
-        chunks = chunk_text(e.get("content", "") or "")
+        chunks = chunk_text(indexed_text(e.get("content", "") or "", e.get("title", "") or ""))
         vectors = []
         for i, c in enumerate(chunks):
             v = KnowledgeService.get_embedding(c, as_query=False)

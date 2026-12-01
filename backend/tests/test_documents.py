@@ -316,15 +316,39 @@ def test_pdf_scanned_without_ocr_gives_clear_error(monkeypatch):
     assert "scan" in exc.value.detail.lower()
 
 
-# ── P3: saran pertanyaan lanjutan ──
+# ── P3: saran balasan lanjutan (sudut pandang pengguna) ──
 
 
-def test_parse_suggestions_strips_numbering_and_caps_three():
+def test_parse_suggestions_keeps_user_voice_and_drops_questions():
     from backend.agent.agent import _parse_suggestions
 
-    text = "Berikut pertanyaan lanjutan:\n1. Apa itu RAG?\n2. - Bagaimana cara upload?\n3. Kapan reset kuota?\n4. Pertanyaan keempat diabaikan"
+    text = (
+        "Berikut saran:\n"
+        "1. Saya ingin aplikasi web saja\n"
+        "2. Saya butuh integrasi ke aplikasi kasir\n"
+        "3. Apakah bisa mobile?\n"
+        "4. Saya ingin notifikasi WhatsApp otomatis"
+    )
     out = _parse_suggestions(text)
-    assert out == ["Apa itu RAG?", "Bagaimana cara upload?", "Kapan reset kuota?"]
+    assert out == [
+        "Saya ingin aplikasi web saja",
+        "Saya butuh integrasi ke aplikasi kasir",
+        "Saya ingin notifikasi WhatsApp otomatis",
+    ]
+
+
+def test_parse_suggestions_rejects_question_only_output():
+    from backend.agent.agent import _parse_suggestions
+
+    assert _parse_suggestions("Apakah bisa mobile?\nBerapa lama pengerjaan?") == []
+
+
+def test_suggestion_prompt_asks_for_user_voice_not_questions():
+    from backend.agent.agent import _SUGGESTIONS_SYSTEM_PROMPT
+
+    assert "sudut pandang pengguna" in _SUGGESTIONS_SYSTEM_PROMPT
+    assert "Jangan menulis pertanyaan" in _SUGGESTIONS_SYSTEM_PROMPT
+    assert "Saya" in _SUGGESTIONS_SYSTEM_PROMPT
 
 
 def test_parse_suggestions_handles_empty():

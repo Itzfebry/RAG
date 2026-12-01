@@ -840,7 +840,7 @@ def admin_bootstrap(request: Request, admin: str = Depends(get_current_admin)):
             "pricing": DatabaseService.get_pricing(),
         },
         "categories": get_knowledge_categories(admin),
-        "entries": get_knowledge_entries(None, admin),
+        "entries": get_knowledge_entries(None, admin=admin),
         "models": models,
         "users": admin_list_users(admin),
         "settings": admin_get_settings(admin),

@@ -1,0 +1,89 @@
+{
+  "_catatan": "TEMPLATE. Isi semua <...> dengan angka nyata SEBELUM diimpor. Default is_active=false supaya tidak masuk prompt sebelum diisi. Impor lewat panel admin /admin/knowledge (JSON import) atau minta Hermes mengimpor setelah diisi.",
+  "knowledge_entries": [
+    {
+      "title": "Lingkup dan rentang durasi per layanan",
+      "category_slug": "agency_services",
+      "is_active": false,
+      "tags": ["layanan", "durasi", "terukur"],
+      "content": "Rentang durasi pengerjaan per layanan (dihitung dari kickoff sampai serah terima, bukan termasuk waktu tunggu feedback klien):\n- Chatbot/RAG dari dokumen: <min>-<max> minggu.\n- Dashboard internal: <min>-<max> minggu.\n- Integrasi ke sistem yang sudah ada (per sistem): <min>-<max> minggu.\n- Aplikasi mobile: <min>-<max> minggu.\n- Otomasi alur kerja (per alur): <min>-<max> minggu.\nRentang ini bergantung pada jumlah integrasi, kesiapan data klien, dan jumlah revisi. Diperbarui: <tanggal>."
+    },
+    {
+      "title": "Rentang investasi indikatif per jenis proyek",
+      "category_slug": "agency_services",
+      "is_active": false,
+      "tags": ["harga", "estimasi", "terukur"],
+      "content": "Angka di bawah adalah rentang indikatif, bukan penawaran resmi. Penawaran resmi hanya keluar setelah discovery dan brief disetujui:\n- Chatbot/RAG: Rp<min>-<max>.\n- Dashboard internal: Rp<min>-<max>.\n- Integrasi sistem (per sistem): Rp<min>-<max>.\n- Aplikasi mobile: Rp<min>-<max>.\n- Otomasi alur kerja: Rp<min>-<max>.\nYang membuat biaya naik: jumlah integrasi, kebutuhan custom AI, migrasi data lama, dan kebutuhan audit keamanan. Diperbarui: <tanggal>."
+    },
+    {
+      "title": "Teknologi dan batasannya",
+      "category_slug": "agency_tech",
+      "is_active": false,
+      "tags": ["stack", "kapabilitas"],
+      "content": "Stack yang kami pakai untuk produksi: <framework frontend>, <backend>, <database>, <vector database>, <provider LLM>, <hosting>. Yang TIDAK kami pakai: <teknologi yang sengaja dihindari>. Batasan nyata: <misal akurasi retrieval bergantung kualitas dokumen klien; model tidak menjamin jawaban benar tanpa data sumber>. Diperbarui: <tanggal>."
+    },
+    {
+      "title": "Integrasi yang sudah pernah dibangun",
+      "category_slug": "agency_tech",
+      "is_active": false,
+      "tags": ["integrasi"],
+      "content": "Integrasi yang sudah berjalan di proyek kami: <WhatsApp Business API/SLA pengiriman>, <Google Sheets/Docs>, <payment gateway>, <ERP/CRM>, <SSO/auth>, <storage>. Untuk integrasi yang belum pernah dikerjakan, kami sebut apa adanya dan menghitung ulang durasinya. Diperbarui: <tanggal>."
+    },
+    {
+      "title": "Yang tidak kami kerjakan",
+      "category_slug": "agency_services",
+      "is_active": false,
+      "tags": ["batasan", "kebijakan"],
+      "content": "Kami tidak mengerjakan: <daftar, misal aplikasi game, hardware/embedded, aplikasi desktop native, desain brand dari nol, iklan berbayar>. Alasan dan alternatif yang kami sarankan: <...>. Diperbarui: <tanggal>."
+    },
+    {
+      "title": "Output tiap tahap proyek",
+      "category_slug": "agency_process",
+      "is_active": false,
+      "tags": ["proses", "deliverable"],
+      "content": "Output yang klien terima tiap tahap:\n1. Discovery (<durasi>): brief proyek berisi masalah, solusi, lingkup, ukuran keberhasilan, dan estimasi rentang.\n2. Desain (<durasi>): alur layar + spesifikasi teknis.\n3. Pengembangan (<durasi>): build yang bisa dicoba di staging tiap <n> hari kerja.\n4. Uji (<durasi>): daftar bug terbuka/tertutup + hasil uji per kriteria penerimaan.\n5. Serah terima (<durasi>): akses, dokumentasi, dan sesi pelatihan <n> jam. Diperbarui: <tanggal>."
+    },
+    {
+      "title": "Apa yang kami butuhkan dari klien",
+      "category_slug": "agency_process",
+      "is_active": false,
+      "tags": ["proses", "risiko"],
+      "content": "Proyek paling sering molor karena hal berikut, bukan karena coding: keputusan yang menunggu <n> hari, data contoh yang belum siap, akses akun yang belum diberikan (WhatsApp Business, hosting, email), dan tambahan fitur di tengah jalan. Agar tidak molor: satu penanggung jawab dari klien, jadwal review mingguan, dan perubahan lingkup lewat persetujuan tertulis. Diperbarui: <tanggal>."
+    },
+    {
+      "title": "Studi kasus 1: <nama proyek>",
+      "category_slug": "agency_cases",
+      "is_active": false,
+      "tags": ["studi kasus", "metrik"],
+      "content": "Masalah awal: <kondisi sebelum, dengan angka: X order/hari, Y jam/hari untuk input manual, Z% kesalahan>. Yang dibangun: <solusi, durasi pengerjaan>. Hasil setelah <n> minggu berjalan: waktu proses per order turun dari <a> ke <b> menit; entri manual turun <x>%; kesalahan input turun dari <p>% ke <q>%; volume yang ditangani naik ke <n>/hari. Bukti: <screenshot/log/klien boleh dihubungi: ya/tidak>. Diperbarui: <tanggal>."
+    },
+    {
+      "title": "Studi kasus 2: <nama proyek>",
+      "category_slug": "agency_cases",
+      "is_active": false,
+      "tags": ["studi kasus", "metrik"],
+      "content": "Masalah awal: <...>. Yang dibangun: <...>. Hasil terukur: <metrik sebelum> -> <metrik sesudah> dalam <durasi pengukuran>. Catatan jujur: <bagian yang belum berhasil / masih manual>. Diperbarui: <tanggal>."
+    },
+    {
+      "title": "Kriteria keberhasilan default per jenis proyek",
+      "category_slug": "agency_faq",
+      "is_active": false,
+      "tags": ["metrik", "output terukur"],
+      "content": "Metrik yang kami pakai untuk menilai proyek, beserta cara mengukurnya:\n- Chatbot/RAG: persentase pertanyaan terjawab tanpa eskalasi (uji <n> pertanyaan nyata), waktu jawab rata-rata (<x> detik), persentase jawaban yang salah karena data tidak ada.\n- Otomasi/integrasi: jumlah entri manual yang hilang per minggu, waktu proses per transaksi sebelum/sesudah, tingkat error.\n- Dashboard: waktu penyusunan laporan sebelum/sesudah, jumlah laporan yang dibuat per bulan.\nBaseline diukur di minggu pertama sebelum pengembangan. Diperbarui: <tanggal>."
+    },
+    {
+      "title": "Cara kami mengukur hasil setelah rilis",
+      "category_slug": "agency_faq",
+      "is_active": false,
+      "tags": ["metrik", "pengukuran"],
+      "content": "Pengukuran hasil: baseline diambil <n> hari sebelum go-live, lalu diukur ulang di hari ke-<n> dan ke-<n> setelah rilis. Sumber data: <log sistem/database/ekspor laporan>. Yang dilaporkan: metrik utama, metrik pendukung, dan hal yang tidak berubah. Bila target tidak tercapai: <langkah perbaikan yang sudah pernah dilakukan>. Diperbarui: <tanggal>."
+    },
+    {
+      "title": "Perawatan, SLA, dan garansi",
+      "category_slug": "agency_policy",
+      "is_active": false,
+      "tags": ["sla", "perawatan"],
+      "content": "Setelah serah terima: garansi bug <n> hari tanpa biaya. Perawatan bulanan (opsional) mencakup <monitoring, update dependensi, perbaikan bug, kuota pemakaian AI s.d. Rp<n>/bulan>. Waktu respons: gangguan kritis <n> jam kerja, non-kritis <n> hari kerja. Batas: perubahan fitur baru tidak termasuk perawatan. Diperbarui: <tanggal>."
+    }
+  ]
+}

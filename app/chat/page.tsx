@@ -2,18 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowUp,
-  Compass,
-  FileText,
-  Loader2,
-  LogIn,
-  MessageSquareQuote,
-  RotateCcw,
-  ShieldCheck,
-  X,
-} from "lucide-react";
-import StarBorder from "@/components/StarBorder";
+import { ArrowUp, Check, Compass, FileText, Loader2, RotateCcw, X } from "lucide-react";
 import Markdown from "@/components/chat/markdown";
 import BriefPanel from "@/components/discovery/BriefPanel";
 import BusinessIntelligencePanel from "@/components/discovery/BusinessIntelligencePanel";
@@ -27,6 +16,8 @@ const MAX_HISTORY_MESSAGES = 20;
 const SESSION_KEY = "itz_discovery_session";
 const MESSAGES_KEY = "itz_discovery_messages";
 const STATE_KEY = "itz_discovery_state";
+const FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--chat-accent)]/45";
 
 interface Message {
   id: string;
@@ -35,6 +26,8 @@ interface Message {
   suggestions?: string[];
   /** Tahap pemrosesan dari backend (nama event internal, lihat lib/ai-status). */
   statusKey?: string;
+  /** Jejak tahap yang sudah dilalui, urut kemunculan. */
+  statusTrace?: string[];
 }
 
 const STARTERS = [
@@ -43,6 +36,44 @@ const STARTERS = [
   "Saya ingin tahu bagian operasional mana yang paling layak diotomasi.",
   "Butuh sistem untuk tim lapangan yang sering bekerja di luar kantor.",
 ];
+
+/** Jejak tahap AI yang sudah dilalui; tahap terakhir berdenyut. */
+function TraceProgress({ trace }: { trace?: string[] }) {
+  const steps = trace?.length ? trace : ["REQUEST_RECEIVED"];
+  return (
+    <ol aria-label="Progres AI" className="space-y-1.5">
+      {steps.map((key, i) => {
+        const s = aiStatus(key);
+        const active = i === steps.length - 1;
+        return (
+          <li key={`${key}-${i}`} className="flex items-start gap-2.5">
+            <span className="mt-[5px] flex size-3 shrink-0 items-center justify-center">
+              {active ? (
+                <Loader2 className="size-3 animate-spin text-[var(--chat-muted)]" />
+              ) : (
+                <Check className="size-3 text-[var(--chat-muted)]/70" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <p
+                className={`text-[13px] leading-[1.5] ${
+                  active ? "text-[var(--chat-secondary)]" : "text-[var(--chat-muted)]/70"
+                }`}
+              >
+                {s.label}
+              </p>
+              {active && s.description && (
+                <p className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--chat-muted)]">
+                  {s.description}
+                </p>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 function newId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
@@ -224,7 +255,13 @@ export default function DiscoveryPage() {
     if (textareaRef.current) textareaRef.current.style.height = "auto";
 
     const userMsg: Message = { id: newId(), role: "user", content: text };
-    const assistantMsg: Message = { id: newId(), role: "assistant", content: "" };
+    const assistantMsg: Message = {
+      id: newId(),
+      role: "assistant",
+      content: "",
+      statusKey: "REQUEST_RECEIVED",
+      statusTrace: ["REQUEST_RECEIVED"],
+    };
     const base = [...messages, userMsg];
     setMessages([...base, assistantMsg]);
     setLoading(true);
@@ -234,6 +271,20 @@ export default function DiscoveryPage() {
 
     const patchAssistant = (patch: Partial<Message>) =>
       setMessages((prev) => prev.map((m) => (m.id === assistantMsg.id ? { ...m, ...patch } : m)));
+    const pushStatus = (key: string) =>
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantMsg.id
+            ? {
+                ...m,
+                statusKey: key,
+                statusTrace: m.statusTrace?.includes(key)
+                  ? m.statusTrace
+                  : [...(m.statusTrace ?? []), key],
+              }
+            : m,
+        ),
+      );
 
     try {
       const res = await fetch("/api/python/chat", {
@@ -276,7 +327,7 @@ export default function DiscoveryPage() {
         if (s === "[DONE]") return true;
         try {
           const p = JSON.parse(s);
-          if (typeof p.status === "string" && p.status) patchAssistant({ statusKey: p.status });
+          if (typeof p.status === "string" && p.status) pushStatus(p.status);
           if (Array.isArray(p.suggestions) && p.suggestions.length)
             patchAssistant({ suggestions: p.suggestions as string[] });
           if (typeof p.content === "string" && p.content) {
@@ -310,9 +361,7 @@ export default function DiscoveryPage() {
       abortRef.current = null;
       setLoading(false);
       // Buang balon asisten kosong bila gagal total.
-      setMessages((prev) =>
-        prev.filter((m) => !(m.id === assistantMsg.id && !m.content)),
-      );
+      setMessages((prev) => prev.filter((m) => !(m.id === assistantMsg.id && !m.content)));
       void loadConfig(sessionId);
     }
   };
@@ -343,28 +392,23 @@ export default function DiscoveryPage() {
   const canBrief = history.some((m) => m.role === "assistant" && m.content.trim().length > 0);
 
   return (
-    <div className="obsidian-field min-h-full font-sans text-[#f7f8f8]">
-      {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#05060a]/85 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6">
-          <Link
-            href="/"
-            className="itz-shine bg-gradient-to-r from-white via-white/50 to-white bg-clip-text text-[15px] font-semibold tracking-tight text-transparent"
-          >
+    <div className="chat-field min-h-dvh font-sans">
+      <header className="sticky top-0 z-30 border-b border-[var(--chat-line)] bg-[var(--chat-bg)]/90 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-[1120px] items-center gap-3 px-5 sm:px-6">
+          <Link href="/" className="text-[15px] font-medium tracking-tight text-[var(--chat-text)]">
             ITZ AI
           </Link>
-          <span className="rounded-full border border-white/12 px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.16em] text-white/55">
-            Discovery
-          </span>
-          <div className="ml-auto flex items-center gap-2">
-            <span className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-white/35 sm:inline">
+          <span className="hidden text-[12px] text-[var(--chat-muted)] sm:inline">Discovery</span>
+          <div className="ml-auto flex items-center gap-1.5">
+            <span className="hidden font-mono text-[12px] tabular-nums text-[var(--chat-muted)] sm:inline">
               {usedTurns === null ? `${maxTurns} pesan / sesi` : `${usedTurns}/${maxTurns} pesan`}
             </span>
             <button
               type="button"
               onClick={reset}
               title="Mulai sesi baru"
-              className="inline-flex size-8 items-center justify-center rounded-full text-white/45 transition-colors hover:bg-white/10 hover:text-white"
+              aria-label="Mulai sesi baru"
+              className={`inline-flex size-8 items-center justify-center rounded-lg text-[var(--chat-muted)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)] ${FOCUS}`}
             >
               <RotateCcw className="size-3.5" />
             </button>
@@ -372,107 +416,80 @@ export default function DiscoveryPage() {
               type="button"
               onClick={() => setBriefOpen(true)}
               disabled={!canBrief}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#fafafa] px-3.5 text-[12.5px] font-medium text-[#05060a] transition-transform hover:scale-[1.03] disabled:opacity-40"
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#eef0f5] px-3.5 text-[13px] font-medium text-[#0b0d12] transition-colors hover:bg-white disabled:opacity-40 ${FOCUS}`}
             >
               <FileText className="size-3.5" />
               Brief
             </button>
             {!authed && (
-              <StarBorder
-                as="a"
+              <Link
                 href="/login"
                 title="Login untuk mengunduh brief"
-                color="#ffffff"
-                trailColor="#ffffff"
-                backgroundColor="rgba(255,255,255,0.12)"
-                textColor="#ffffff"
-                borderColor="rgba(255,255,255,0.3)"
-                duration={6}
-                thickness={1}
-                radius={999}
-                glow={0.55}
-                className="h-9 gap-1.5! px-4! py-0! text-[12.5px] backdrop-blur-md transition-transform hover:scale-[1.04]"
+                className={`rounded-lg px-2 py-1 text-[13px] text-[var(--chat-muted)] transition-colors hover:text-[var(--chat-text)] ${FOCUS}`}
               >
-                <LogIn className="size-3.5" aria-hidden />
-                Login
-              </StarBorder>
+                Masuk
+              </Link>
             )}
           </div>
         </div>
       </header>
 
-      <div className="mx-auto flex max-w-6xl gap-6 px-4 pb-10 pt-6 sm:px-6">
+      <div className="mx-auto flex max-w-[1120px] gap-8 px-5 pb-8 pt-6 sm:px-6">
         {/* Kolom percakapan */}
         <main className="flex min-h-[calc(100dvh-7rem)] min-w-0 flex-1 flex-col">
           {messages.length === 0 ? (
-            <section className="mx-auto max-w-[66ch] pt-6 sm:pt-12">
-              <h1 className="text-balance font-heading text-[clamp(1.6rem,4vw,2.5rem)] font-medium leading-[1.15] tracking-[-0.03em]">
-                Ceritakan bisnis Anda. Kami bantu petakan masalah dan menemukan solusi yang tepat.
+            <section className="mx-auto w-full max-w-[68ch] pt-10 sm:pt-16">
+              <h1 className="text-balance text-[clamp(1.5rem,3vw,2rem)] font-medium leading-[1.15] tracking-[-0.02em] text-[var(--chat-text)]">
+                Ceritakan masalah operasional bisnis Anda
               </h1>
-              <p className="mt-3 max-w-[58ch] text-[14.5px] leading-[1.7] text-white/55">
-                Kami akan terlebih dahulu memahami operasional, tantangan, dan target bisnis Anda.
-                Berdasarkan hasil analisis, kami akan merekomendasikan solusi yang paling relevan,
-                baik berupa perbaikan proses, pengembangan aplikasi, maupun penerapan AI.
+              <p className="mt-3 max-w-[60ch] text-[15px] leading-[1.65] text-[var(--chat-secondary)]">
+                Kami memahami operasional, tantangan, dan target Anda lebih dulu. Dari situ sesi ini
+                menyusun profil bisnis dan merekomendasikan langkah yang paling relevan: perbaikan
+                proses, aplikasi, atau penerapan AI.
               </p>
 
-              <div className="mt-6 grid gap-2 sm:grid-cols-2">
+              <div className="mt-8 grid gap-2 sm:grid-cols-2">
                 {STARTERS.map((s) => (
                   <button
                     key={s}
                     type="button"
                     onClick={() => void send(s)}
-                    className="group flex items-start gap-2.5 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3 text-left transition-colors hover:border-[color:var(--spectral-violet)]/40 hover:bg-white/[0.04]"
+                    className={`group rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-4 text-left transition-colors hover:border-white/20 hover:bg-[var(--chat-raised)] ${FOCUS}`}
                   >
-                    <MessageSquareQuote className="mt-0.5 size-3.5 shrink-0 text-[color:var(--spectral-violet)]/70" />
-                    <span className="text-[13px] leading-[1.55] text-white/70 group-hover:text-white/90">
+                    <span className="text-[14px] leading-[1.55] text-[var(--chat-secondary)] group-hover:text-[var(--chat-text)]">
                       {s}
                     </span>
                   </button>
                 ))}
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">
-                <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck className="size-3" /> tanpa akun
-                </span>
-                <span>{maxTurns} pesan per sesi</span>
-              </div>
+              <p className="mt-6 text-[12px] text-[var(--chat-muted)]">
+                Tanpa akun &middot; {maxTurns} pesan per sesi
+              </p>
             </section>
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-7">
               {messages.map((m) =>
                 m.role === "user" ? (
                   <div key={m.id} className="flex justify-end">
-                    <div className="max-w-[85%] rounded-2xl rounded-br-md border border-[color:var(--spectral-violet)]/25 bg-[color:var(--spectral-violet)]/10 px-4 py-2.5 text-[14px] leading-[1.6] text-white/90">
+                    <div className="max-w-[85%] rounded-xl border border-[var(--chat-line)] bg-[var(--chat-raised)] px-4 py-2.5 text-[14.5px] leading-[1.6] text-[var(--chat-text)]">
                       {m.content}
                     </div>
                   </div>
                 ) : (
-                  <div key={m.id} className="max-w-[76ch]">
-                    <div className="mb-1.5 flex items-center gap-2">
-                      <span className="inline-flex size-5 items-center justify-center rounded-full bg-white/10 text-[10px] font-semibold">
+                  <div key={m.id} className="max-w-[72ch]">
+                    <div className="mb-1.5 flex items-baseline gap-2">
+                      <span className="text-[12px] font-medium text-[var(--chat-secondary)]">
                         ITZ
                       </span>
-                      <span className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-white/35">
-                        Konsultan
-                      </span>
+                      <span className="text-[12px] text-[var(--chat-muted)]">Konsultan</span>
                     </div>
                     {m.content ? (
-                      <div className="prose-itz text-[14px] leading-[1.75] text-white/80">
+                      <div className="prose-itz text-[15px] leading-[1.7] text-[var(--chat-secondary)]">
                         <Markdown>{m.content}</Markdown>
                       </div>
                     ) : (
-                      <div className="flex flex-col gap-0.5 py-1">
-                        <div className="flex items-center gap-2 text-[13px] text-white/70">
-                          <Loader2 className="size-3.5 animate-spin text-white/40" />
-                          {aiStatus(m.statusKey).label}
-                        </div>
-                        {aiStatus(m.statusKey).description && (
-                          <span className="pl-[22px] text-[11.5px] leading-[1.5] text-white/35">
-                            {aiStatus(m.statusKey).description}
-                          </span>
-                        )}
-                      </div>
+                      <TraceProgress trace={m.statusTrace} />
                     )}
                     {m.suggestions && m.suggestions.length > 0 && !loading && (
                       <div className="mt-2.5 flex flex-wrap gap-2">
@@ -481,7 +498,7 @@ export default function DiscoveryPage() {
                             key={s}
                             type="button"
                             onClick={() => void send(s)}
-                            className="rounded-full border border-white/10 px-3 py-1.5 text-[12px] text-white/55 transition-colors hover:border-white/25 hover:text-white/85"
+                            className={`rounded-lg border border-[var(--chat-line)] px-3 py-1.5 text-[13px] text-[var(--chat-muted)] transition-colors hover:border-white/20 hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)] ${FOCUS}`}
                           >
                             {s}
                           </button>
@@ -497,14 +514,14 @@ export default function DiscoveryPage() {
 
           {/* Composer: menempel di bawah kolom percakapan, tetap terlihat saat
               riwayat panjang (sticky) maupun saat halaman masih kosong. */}
-          <div className="sticky bottom-0 z-20 mt-auto pt-4">
-            <div className="bg-[#05060a]/90 pb-1 backdrop-blur-md">
+          <div className="sticky bottom-0 z-20 mt-auto bg-[var(--chat-bg)] pt-4">
+            <div className="pb-1">
               {/* Toolbar mobile: aksi yang tidak tersedia di sidebar kecil. */}
               <div className="mb-2 flex gap-2 lg:hidden">
                 <button
                   type="button"
                   onClick={() => setInsightOpen(true)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[color:var(--spectral-violet)]/40 bg-[color:var(--spectral-violet)]/10 px-3 text-[12px] text-white/80"
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--chat-line)] px-3 text-[12.5px] text-[var(--chat-secondary)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)] ${FOCUS}`}
                 >
                   <Compass className="size-3.5" />
                   Insight
@@ -513,7 +530,7 @@ export default function DiscoveryPage() {
                   <button
                     type="button"
                     onClick={reset}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/10 px-3 text-[12px] text-white/70"
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--chat-line)] px-3 text-[12.5px] text-[var(--chat-secondary)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)] ${FOCUS}`}
                   >
                     <RotateCcw className="size-3.5" />
                     Sesi baru
@@ -525,7 +542,7 @@ export default function DiscoveryPage() {
                   {error}
                 </p>
               )}
-              <div className="g-dark flex items-end gap-2 rounded-2xl p-2">
+              <div className="flex items-end gap-2 rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-2 transition-colors focus-within:border-[var(--chat-accent)]/45 focus-within:ring-2 focus-within:ring-[var(--chat-accent)]/15">
                 <textarea
                   ref={textareaRef}
                   value={input}
@@ -544,18 +561,18 @@ export default function DiscoveryPage() {
                   rows={1}
                   placeholder={
                     outOfTurns
-                      ? "Batas sesi tercapai. Mulai sesi baru atau buat brief."
-                      : "Ceritakan kebutuhan atau masalah bisnis Anda..."
+                      ? "Batas sesi tercapai. Mulai sesi baru atau buat brief"
+                      : "Ceritakan kebutuhan atau masalah bisnis Anda"
                   }
                   disabled={outOfTurns}
-                  className="max-h-[160px] min-h-[40px] flex-1 resize-none bg-transparent px-2.5 py-2 text-[14px] leading-[1.55] text-white placeholder:text-white/30 focus:outline-none disabled:cursor-not-allowed"
+                  className="max-h-[160px] min-h-[40px] flex-1 resize-none bg-transparent px-2.5 py-2 text-[15px] leading-[1.55] text-[var(--chat-text)] placeholder:text-[var(--chat-muted)] focus:outline-none disabled:cursor-not-allowed"
                 />
                 <button
                   type="button"
                   onClick={() => void send()}
                   disabled={loading || !input.trim() || outOfTurns}
                   aria-label="Kirim"
-                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#fafafa] text-[#05060a] transition-transform hover:scale-[1.04] disabled:opacity-40"
+                  className={`inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[#eef0f5] text-[#0b0d12] transition-colors hover:bg-white disabled:opacity-40 ${FOCUS}`}
                 >
                   {loading ? (
                     <Loader2 className="size-4 animate-spin" />
@@ -564,7 +581,7 @@ export default function DiscoveryPage() {
                   )}
                 </button>
               </div>
-              <p className="mt-1.5 text-center text-[10.5px] text-white/25">
+              <p className="mt-2 text-center text-[11.5px] text-[var(--chat-muted)]">
                 Jawaban bisa keliru. Estimasi bersifat kasar, bukan penawaran resmi.
               </p>
             </div>
@@ -572,61 +589,33 @@ export default function DiscoveryPage() {
         </main>
 
         {/* Sidebar desktop */}
-        <aside className="sticky top-20 hidden max-h-[calc(100dvh-6rem)] w-[300px] shrink-0 self-start space-y-3 overflow-y-auto lg:block">
+        <aside className="sticky top-[72px] hidden max-h-[calc(100dvh-6rem)] w-[288px] shrink-0 self-start space-y-3 overflow-y-auto lg:block">
           <BusinessIntelligencePanel
             state={discoveryState}
             loading={insightLoading}
             onChange={setDiscoveryState}
           />
 
-          <section className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5">
+          <section className="rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-4">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/45">
-                Sisa sesi
-              </span>
-              <span className="font-mono text-[11px] text-white/70">
+              <span className="text-[12px] text-[var(--chat-secondary)]">Sisa sesi</span>
+              <span className="font-mono text-[12px] tabular-nums text-[var(--chat-text)]">
                 {remaining === null || remaining === undefined ? maxTurns : remaining}
-                <span className="text-white/30">/{maxTurns}</span>
+                <span className="text-[var(--chat-muted)]">/{maxTurns}</span>
               </span>
             </div>
             <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10">
               <div
-                className="h-full rounded-full bg-[linear-gradient(90deg,var(--spectral-cyan),var(--spectral-violet))] transition-[width]"
+                className="h-full rounded-full bg-[var(--chat-accent)]/70 transition-[width]"
                 style={{
                   width: `${usedTurns === null ? 0 : Math.min(100, (usedTurns / maxTurns) * 100)}%`,
                 }}
               />
             </div>
-            <p className="mt-2 text-[11.5px] leading-[1.55] text-white/35">
+            <p className="mt-2 text-[11.5px] leading-[1.5] text-[var(--chat-muted)]">
               Cukup untuk memetakan kebutuhan. Brief bisa dibuat kapan saja.
             </p>
           </section>
-
-          <div className="flex items-stretch gap-2">
-            <button
-              type="button"
-              onClick={() => setBriefOpen(true)}
-              disabled={!canBrief}
-              className="flex flex-1 items-center gap-2.5 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5 text-left transition-colors hover:border-[color:var(--spectral-violet)]/35 hover:bg-white/[0.04] disabled:opacity-40"
-            >
-              <FileText className="size-4 shrink-0 text-[color:var(--spectral-violet)]" />
-              <span>
-                <span className="block text-[12.5px] text-white/80">Brief proyek</span>
-                <span className="block text-[11px] leading-[1.5] text-white/40">
-                  Rangkum percakapan jadi dokumen terstruktur.
-                </span>
-              </span>
-            </button>
-            {!authed && (
-              <Link
-                href="/login"
-                title="Login untuk mengunduh brief"
-                className="inline-flex size-8 items-center justify-center rounded-full text-white/45 transition-colors hover:bg-white/10 hover:text-white"
-              >
-                <LogIn className="size-3.5" />
-              </Link>
-            )}
-          </div>
         </aside>
       </div>
 
@@ -639,14 +628,16 @@ export default function DiscoveryPage() {
             onClick={() => setInsightOpen(false)}
             className="absolute inset-0 bg-black/70 backdrop-blur-sm"
           />
-          <div className="absolute inset-y-0 right-0 flex w-[min(360px,90vw)] flex-col border-l border-white/10 bg-[#0a0b12]">
-            <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
-              <span className="text-[13px] font-medium text-white/85">Insight bisnis</span>
+          <div className="absolute inset-y-0 right-0 flex w-[min(360px,90vw)] flex-col border-l border-[var(--chat-line)] bg-[var(--chat-bg)]">
+            <div className="flex items-center justify-between border-b border-[var(--chat-line)] px-4 py-3">
+              <span className="text-[13px] font-medium text-[var(--chat-text)]">
+                Insight bisnis
+              </span>
               <button
                 type="button"
                 onClick={() => setInsightOpen(false)}
                 aria-label="Tutup"
-                className="rounded-full p-1.5 text-white/50 transition-colors hover:bg-white/10 hover:text-white"
+                className={`rounded-lg p-1.5 text-[var(--chat-muted)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)] ${FOCUS}`}
               >
                 <X className="size-4" />
               </button>

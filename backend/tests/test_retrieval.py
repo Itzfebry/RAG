@@ -40,6 +40,25 @@ def test_keyword_search_ranks_by_hits_not_table_order(monkeypatch):
     assert out[0].startswith("harga servis laptop berikut"), "entry dengan hit terbanyak harus ranking 1"
 
 
+def test_keyword_search_respects_scope(monkeypatch):
+    """KB bisnis klien tidak boleh bocor ke retriever yang minta scope builtin."""
+    entries = [
+        {"id": "biz", "content": "kebijakan retur barang", "is_active": True, "scope": "business"},
+        {"id": "sys", "content": "kebijakan retur layanan", "is_active": True, "scope": "builtin"},
+    ]
+    monkeypatch.setattr(ks.DatabaseService, "get_knowledge_entries", staticmethod(lambda *_a, **_k: entries))
+
+    assert [eid for _, _, eid in ks._keyword_search_scored("kebijakan retur", 5, scope="business")] == ["biz"]
+    assert [eid for _, _, eid in ks._keyword_search_scored("kebijakan retur", 5, scope="builtin")] == ["sys"]
+
+
+def test_scope_ok_accepts_comma_list_and_none():
+    entry = {"scope": "business"}
+    assert ks._scope_ok(entry, "builtin,business")
+    assert not ks._scope_ok(entry, "builtin")
+    assert ks._scope_ok({"id": "x"}, None)
+
+
 class _Table:
     def __init__(self):
         self.ops = []
@@ -104,3 +123,91 @@ def test_index_entry_inserts_new_chunks_before_deleting_old(monkeypatch):
     assert n >= 1
     assert table.ops == ["select", "insert", "delete", "delete_ids"]
     assert table.deleted == ["old-1"]
+
+
+def test_keyword_search_matches_entry_title(monkeypatch):
+    """Judul entry biasanya kalimat pertanyaan klien - harus ikut dicocokkan."""
+    entries = [
+        {
+            "id": "e1",
+            "title": "Berapa lama pengerjaan sebuah proyek",
+            "content": "Durasi ditentukan oleh lingkup yang disepakati.",
+            "is_active": True,
+        }
+    ]
+    monkeypatch.setattr(ks.DatabaseService, "get_knowledge_entries", staticmethod(lambda *_a, **_k: entries))
+
+    out = ks._keyword_search("pengerjaan proyek", 4)
+
+    assert out, "term yang hanya ada di judul harus tetap match"
+    assert "pengerjaan sebuah proyek" in out[0]
+
+
+def test_vector_cutoff_drops_chunks_far_below_top(monkeypatch):
+    rows = [
+        {"content_chunk": "dekat top", "similarity": 0.80, "entry_id": "e1"},
+        {"content_chunk": "masih dekat", "similarity": 0.78, "entry_id": "e2"},
+        {"content_chunk": "jauh di bawah", "similarity": 0.60, "entry_id": "e3"},
+    ]
+    monkeypatch.setattr(ks.KnowledgeService, "_vector_candidates", staticmethod(lambda *_a, **_k: rows))
+    monkeypatch.setattr(ks, "_entry_title_map", lambda: {})
+    monkeypatch.setattr(ks, "RAG_REL_CUTOFF", 0.06)
+
+    res = ks.KnowledgeService.semantic_search_detailed("q", match_count=3, threshold=0.5)
+
+    assert [c["content"] for c in res["chunks"]] == ["dekat top", "masih dekat"]
+
+
+def test_hf_token_embeddings_are_mean_pooled_and_normalized():
+    """bge-m3 lewat HF balik [token][dim]; cosine butuh satu vektor unit."""
+    vec = ks._unit_vector([[3.0, 0.0], [0.0, 4.0]])
+
+    assert vec == [0.6, 0.8]
+    assert ks._unit_vector([3.0, 4.0]) == [0.6, 0.8]
+    assert ks.validate_embedding_config() is None
+
+
+def test_hybrid_fuses_vector_and_keyword(monkeypatch):
+    rows = [
+        {"content_chunk": "vector top", "similarity": 0.80, "entry_id": "e1"},
+        {"content_chunk": "kedua", "similarity": 0.79, "entry_id": "e2"},
+    ]
+    monkeypatch.setattr(ks, "RAG_REL_CUTOFF", 0.0)
+    monkeypatch.setattr(ks.KnowledgeService, "_vector_candidates", staticmethod(lambda *_a, **_k: rows))
+    monkeypatch.setattr(ks, "_current_match_threshold", lambda: 0.5)
+    monkeypatch.setattr(
+        ks,
+        "_keyword_search_scored",
+        lambda *_a, **_k: [(4, "literal only", "e3"), (2, "kedua", "e2")],
+    )
+    monkeypatch.setattr(ks, "_entry_title_map", lambda: {})
+
+    out = ks.KnowledgeService.semantic_search_detailed("q", match_count=3)
+
+    contents = [c["content"] for c in out["chunks"]]
+    assert out["method"] == "hybrid"
+    assert len(contents) == len(set(contents)) == 3, "chunk yang muncul di dua daftar tidak diduplikasi"
+    assert contents[0] == "kedua", "chunk di kedua daftar harus naik"
+    assert "literal only" in contents, "cocok literal yang tak ada di vector tetap ikut"
+
+
+def test_index_entry_prefixes_title_into_chunk(monkeypatch):
+    table = _Table()
+    seen = {}
+
+    class _Client:
+        def table(self, _name):
+            return table
+
+    def _capture(rows):
+        seen["chunks"] = [r["content_chunk"] for r in rows]
+        return table
+
+    table.insert = _capture
+    monkeypatch.setattr(ks, "supabase_client", _Client())
+    monkeypatch.setattr(ks.DatabaseService, "bump_knowledge_version", staticmethod(lambda: 1))
+    monkeypatch.setattr(ks.KnowledgeService, "get_embedding", staticmethod(lambda *_a, **_k: [0.1] * ks.EMBEDDING_DIM))
+
+    ks.KnowledgeService.index_entry("e1", "isi entry", "Judul Topik")
+
+    assert seen["chunks"] == ["Judul Topik\nisi entry"]

@@ -1,4 +1,6 @@
+import math
 import os
+import threading
 import time
 from typing import Any
 
@@ -58,12 +60,17 @@ EMBEDDING_DIM = int(os.getenv("EMBEDDING_DIM", "768"))
 # Retrieval floor: chunks below this cosine similarity are dropped.
 # Default dikalibrasi per provider (gemini: 0.649-0.796 lolos, sampah 0.498-0.63).
 MATCH_THRESHOLD = float(os.getenv("MATCH_THRESHOLD", "0.64" if EMBEDDING_PROVIDER == "gemini" else "0.25"))
+# Cutoff relatif: chunk dengan skor top-1 dikurangi nilai ini dibuang. Cosine
+# embed MRL padat (0.55-0.85) sehingga ambang absolut tidak memisahkan relevan
+# dan sampah; jarak ke top-1 yang memisahkan. 0 = mati.
+RAG_REL_CUTOFF = float(os.getenv("RAG_REL_CUTOFF", "0.06"))
 
 # Chunking SATU tempat: index_entry + reindex_embeddings wajib pakai fungsi ini.
 CHUNK_SIZE = 500
 CHUNK_OVERLAP = 50
 # Naikkan bila parameter/mesin chunking berubah - tersimpan per baris embedding.
-CHUNKER_VERSION = "rcs-500-50"
+# Suffix "+t" = judul entry ikut di-embed (lihat indexed_text).
+CHUNKER_VERSION = "rcs-500-50+t"
 
 # Total budget embedding per entry. Harus di bawah vercel.json maxDuration (60s),
 # supaya request tidak dibunuh server tepat di tengah tulis DB.
@@ -71,7 +78,15 @@ EMBEDDING_BUDGET_S = float(os.getenv("EMBEDDING_BUDGET_SECONDS", "45"))
 
 # Dimensi output model yang diketahui. Dipakai validasi startup: salah mismatch
 # = semua embedding disimpan ke kolom vector(N) yang beda → RPC gagal silent.
-_PROVIDER_DIMS = {"hf": 384, "local": 384}
+_MODEL_DIMS = {
+    "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2": 384,
+    "BAAI/bge-m3": 1024,
+}
+_LOCAL_MODEL = os.getenv("LOCAL_EMBEDDING_MODEL", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2").strip()
+_PROVIDER_DIMS = {
+    "hf": _MODEL_DIMS.get(HF_EMBEDDING_MODEL),
+    "local": _MODEL_DIMS.get(_LOCAL_MODEL, 384),
+}
 
 
 def validate_embedding_config() -> None:
@@ -107,23 +122,34 @@ _HF_MAX_RETRIES = int(os.getenv("HF_EMBEDDING_RETRIES", "4"))
 _HF_RETRY_WAIT_S = float(os.getenv("HF_EMBEDDING_RETRY_WAIT", "3.0"))
 _HF_TIMEOUT_S = float(os.getenv("HF_EMBEDDING_TIMEOUT", "30.0"))
 
-# Optional local model (only imported when EMBEDDING_PROVIDER=local)
+# Optional local model (only imported when EMBEDDING_PROVIDER=local).
+# Model dipilih lewat env supaya bge-m3 (1024) bisa dipakai offline tanpa
+# mengubah kode; MiniLM tetap jadi default lokal yang ringan.
+LOCAL_EMBEDDING_MODEL = _LOCAL_MODEL
 _embedding_model = None
+_embedding_lock = threading.Lock()
 
 
 def _get_embedding_model():
-    """Lazy load local sentence-transformers model (dev/offline only)."""
-    global _embedding_model
-    if _embedding_model is None:
-        try:
-            from sentence_transformers import SentenceTransformer
+    """Lazy load local sentence-transformers model (dev/offline only).
 
-            logger.info("Loading SentenceTransformer model 'paraphrase-multilingual-MiniLM-L12-v2'...")
-            _embedding_model = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2", device="cpu")
-            logger.info("Embedding model loaded successfully")
-        except Exception as e:
-            logger.exception(f"Error loading embedding model: {e}")
-            _embedding_model = None
+    Lock: warmup thread dan request pertama bisa memanggil ini bersamaan.
+    Tanpa lock, model 2GB ke-load dua kali di CPU dan dua-duanya lambat.
+    """
+    global _embedding_model
+    if _embedding_model is not None:
+        return _embedding_model
+    with _embedding_lock:
+        if _embedding_model is None:
+            try:
+                from sentence_transformers import SentenceTransformer
+
+                logger.info(f"Loading SentenceTransformer model '{LOCAL_EMBEDDING_MODEL}'...")
+                _embedding_model = SentenceTransformer(LOCAL_EMBEDDING_MODEL, device="cpu")
+                logger.info("Embedding model loaded successfully")
+            except Exception as e:
+                logger.exception(f"Error loading embedding model: {e}")
+                _embedding_model = None
     return _embedding_model
 
 
@@ -141,6 +167,18 @@ def chunk_text(text: str) -> list[str]:
     return RecursiveCharacterTextSplitter(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP).split_text(text)
 
 
+def indexed_text(content: str, title: str = "") -> str:
+    """Teks yang benar-benar di-embed dan disimpan: judul + isi.
+
+    Judul entry biasanya kalimat pertanyaan klien ("Berapa lama pengerjaan
+    sebuah proyek"). Tanpa ini, embedding DAN keyword search tidak pernah
+    melihat topik entry. WAJIB dipakai index_entry dan reindex_embeddings.
+    """
+    t = (title or "").strip()
+    c = (content or "").strip()
+    return f"{t}\n{c}".strip() if t else c
+
+
 def embedding_metadata() -> dict[str, str]:
     """Identitas model + versi chunker untuk baris knowledge_embeddings.
 
@@ -151,6 +189,8 @@ def embedding_metadata() -> dict[str, str]:
         model = GEMINI_EMBEDDING_MODEL
     elif EMBEDDING_PROVIDER == "hf":
         model = HF_EMBEDDING_MODEL
+    elif EMBEDDING_PROVIDER == "local":
+        model = LOCAL_EMBEDDING_MODEL
     else:
         model = EMBEDDING_PROVIDER
     return {"embedding_model": f"{EMBEDDING_PROVIDER}:{model}", "chunker_version": CHUNKER_VERSION}
@@ -186,6 +226,22 @@ def _request_timeout(deadline: float | None) -> float:
     return max(1.0, min(_HF_TIMEOUT_S, deadline - time.monotonic()))
 
 
+def _unit_vector(raw: Any) -> list[float]:
+    """Normalisasi output HF jadi satu vektor unit.
+
+    SEBAGIAN model (mis. BAAI/bge-m3) balik token embeddings [token][dim];
+    yang sudah di-pool (MiniLM) balik 1D. Token-level di-mean-pool lalu
+    di-L2-normalize - cosine HNSW hanya peduli arah vektor.
+    """
+    if raw and isinstance(raw[0], list):
+        rows = [r for r in raw if isinstance(r, list) and r]
+        vec = [sum(col) / len(rows) for col in zip(*rows, strict=False)] if rows else []
+    else:
+        vec = list(raw or [])
+    norm = math.sqrt(sum(float(x) ** 2 for x in vec))
+    return [float(x) / norm for x in vec] if norm else [float(x) for x in vec]
+
+
 def _hf_embed(text: str, deadline: float | None = None) -> list[float]:
     """Call HuggingFace Inference API. Raises on failure."""
     if not HF_TOKEN:
@@ -213,14 +269,13 @@ def _hf_embed(text: str, deadline: float | None = None) -> list[float]:
 
             if resp.status_code == 200:
                 data = resp.json()
-                # HF returns [[...]] for feature-extraction models
-                vector = data[0] if (data and isinstance(data[0], list)) else data
-                if not isinstance(vector, list) or len(vector) != EMBEDDING_DIM:
+                vector = _unit_vector(data[0] if (data and isinstance(data[0], list)) else data)
+                if len(vector) != EMBEDDING_DIM:
                     raise ValueError(
-                        f"Unexpected embedding shape from HF (got {type(vector)}, "
-                        f"len={len(vector) if isinstance(vector, list) else '?'})"
+                        f"Unexpected embedding shape from HF (got {type(data)}, len={len(vector)}) "
+                        f"- cek HF_EMBEDDING_MODEL vs EMBEDDING_DIM"
                     )
-                return [float(x) for x in vector]
+                return vector
 
             body = (resp.text or "")[:200]
             # 503 + "loading" = cold start; 429 = rate limit. Both retryable.
@@ -378,7 +433,15 @@ _STOPWORDS = {
 }
 
 
-def _keyword_search_scored(query: str, match_count: int) -> list[tuple[int, str, str]]:
+def _scope_ok(entry: dict[str, Any], scope: str | None) -> bool:
+    """True bila entry masuk scope yang diminta (None = semua scope)."""
+    if not scope:
+        return True
+    allowed = {s.strip() for s in scope.split(",") if s.strip()}
+    return (str(entry.get("scope") or "builtin")) in allowed
+
+
+def _keyword_search_scored(query: str, match_count: int, scope: str | None = None) -> list[tuple[int, str, str]]:
     """Varian `_keyword_search` yang mempertahankan skor + entry_id untuk trace.
 
     Return list (hits, chunk, entry_id), sudah diurutkan menurun.
@@ -392,10 +455,10 @@ def _keyword_search_scored(query: str, match_count: int) -> list[tuple[int, str,
 
     scored: list[tuple[int, str, str]] = []
     for entry in DatabaseService.get_knowledge_entries():
-        if entry.get("is_active") is False:
+        if entry.get("is_active") is False or not _scope_ok(entry, scope):
             continue
         entry_id = str(entry.get("id") or "")
-        for chunk in chunk_text(entry.get("content") or ""):
+        for chunk in chunk_text(indexed_text(entry.get("content") or "", entry.get("title") or "")):
             tl = chunk.lower()
             hits = sum(len(_re.findall(r"\b" + _re.escape(t), tl)) for t in terms)
             if hits >= needed:
@@ -421,6 +484,36 @@ def _keyword_search(query: str, match_count: int) -> list[str]:
       match "paketnya".
     """
     return [chunk for _, chunk, _ in _keyword_search_scored(query, match_count)]
+
+
+# Reciprocal Rank Fusion: konstanta baku dari paper Cormack et al. (2009).
+# ponytail: pengganti BM25 tanpa dependency. Ganti ke ts_rank/tsvector kalau
+# korpus > ~500 entry, karena keyword hitungan term tidak punya IDF.
+RRF_K = 60
+VECTOR_WEIGHT = 1.0
+KEYWORD_WEIGHT = 0.6
+
+
+def _fuse_rrf(
+    vector_chunks: list[dict[str, Any]],
+    keyword_chunks: list[dict[str, Any]],
+    match_count: int,
+) -> list[dict[str, Any]]:
+    """Gabung dua daftar hasil dengan RRF; skor asli tiap chunk dipertahankan.
+
+    Chunk yang muncul di kedua daftar naik; provenance tetap terbaca lewat
+    field `method` per chunk, jadi angka `score` tidak pernah dibandingkan
+    antar-metode.
+    """
+    scores: dict[tuple[str, str], float] = {}
+    keep: dict[tuple[str, str], dict[str, Any]] = {}
+    for chunks, weight in ((vector_chunks, VECTOR_WEIGHT), (keyword_chunks, KEYWORD_WEIGHT)):
+        for rank, chunk in enumerate(chunks, start=1):
+            key = (str(chunk.get("entry_id") or ""), str(chunk.get("content") or "")[:120])
+            scores[key] = scores.get(key, 0.0) + weight / (RRF_K + rank)
+            keep.setdefault(key, chunk)
+    ranked = sorted(keep.items(), key=lambda kv: -scores[kv[0]])
+    return [chunk for _, chunk in ranked[:match_count]]
 
 
 def _entry_title_map() -> dict[str, str]:
@@ -484,7 +577,7 @@ class KnowledgeService:
             return [0.0] * EMBEDDING_DIM
 
     @staticmethod
-    def index_entry(entry_id: str, content: str) -> int:
+    def index_entry(entry_id: str, content: str, title: str = "") -> int:
         """Re-index satu entry tanpa pernah meninggalkannya tanpa chunk.
 
         Urutan: embed semua chunk (deadline EMBEDDING_BUDGET_S) -> insert baris
@@ -497,7 +590,7 @@ class KnowledgeService:
             return 0
 
         deadline = time.monotonic() + EMBEDDING_BUDGET_S
-        chunks = chunk_text(content)
+        chunks = chunk_text(indexed_text(content, title))
 
         rows = []
         for idx, chunk in enumerate(chunks):
@@ -543,22 +636,26 @@ class KnowledgeService:
         return len(rows)
 
     @staticmethod
-    def _vector_candidates(query: str, match_count: int, threshold: float | None) -> list[dict[str, Any]] | None:
+    def _vector_candidates(
+        query: str, match_count: int, threshold: float | None, scope: str | None = None
+    ) -> list[dict[str, Any]] | None:
         """Baris hasil RPC match_knowledge_entries, atau None bila tidak tersedia."""
         if not supabase_client:
             return None
         query_embedding = KnowledgeService.get_embedding(query, as_query=True)
         if not _is_valid_vector(query_embedding):
             return None
+        params: dict[str, Any] = {
+            "query_embedding": query_embedding,
+            "match_threshold": threshold if threshold is not None else _current_match_threshold(),
+            "match_count": match_count,
+        }
+        # scope_filter hanya dikirim bila diminta; DB lama tanpa migrasi scope
+        # tetap jalan (RPC 3-argumen).
+        if scope:
+            params["scope_filter"] = scope
         try:
-            res = supabase_client.rpc(
-                "match_knowledge_entries",
-                {
-                    "query_embedding": query_embedding,
-                    "match_threshold": threshold if threshold is not None else _current_match_threshold(),
-                    "match_count": match_count,
-                },
-            ).execute()
+            res = supabase_client.rpc("match_knowledge_entries", params).execute()
             return list(res.data or [])
         except Exception as e:
             logger.warning(f"Search error: {e}")
@@ -566,67 +663,77 @@ class KnowledgeService:
 
     @staticmethod
     def semantic_search_detailed(
-        query: str, match_count: int = 4, threshold: float | None = None
+        query: str, match_count: int = 4, threshold: float | None = None, scope: str | None = None
     ) -> dict[str, Any]:
-        """Vector search + fallback, lengkap dengan metadata untuk ditampilkan ke klien.
+        """Vector search + keyword, digabung RRF, lengkap dengan metadata untuk trace.
 
         Return:
             {
               "chunks": [{"content", "score", "entry_id", "title", "method"}],
-              "method": "vector" | "keyword" | "none",
+              "method": "vector" | "keyword" | "hybrid" | "none",
               "threshold": float,   # ambang efektif yang dipakai
             }
 
-        `score` = cosine similarity saat method "vector"; saat "keyword" berisi
-        jumlah kecocokan term (bukan similarity). `threshold` eksplisit dipakai
-        oleh mode perbandingan RAG (ambang rendah vs tinggi).
+        `score` = cosine similarity saat chunk itu dari vector, jumlah kecocokan
+        term saat dari keyword. Urutan akhir memakai RRF lintas metode, jadi
+        angka skor tidak dibandingkan antar-metode. `threshold` eksplisit
+        dipakai oleh mode perbandingan RAG (ambang rendah vs tinggi) dan
+        mematikan jalur keyword, supaya hasil mencerminkan ambang yang dipilih.
         """
         effective = float(threshold) if threshold is not None else _current_match_threshold()
         titles = _entry_title_map()
 
-        rows = KnowledgeService._vector_candidates(query, match_count, threshold)
-        if rows:
-            chunks = [
-                {
-                    "content": str(r.get("content_chunk") or ""),
-                    "score": round(float(r.get("similarity") or 0.0), 4),
-                    "entry_id": str(r.get("entry_id") or ""),
-                    "title": titles.get(str(r.get("entry_id") or ""), ""),
-                    "method": "vector",
-                }
-                for r in rows
-            ]
-            return {"chunks": chunks, "method": "vector", "threshold": round(effective, 4)}
+        rows = KnowledgeService._vector_candidates(query, match_count, threshold, scope)
+        vector_chunks: list[dict[str, Any]] = [
+            {
+                "content": str(r.get("content_chunk") or ""),
+                "score": round(float(r.get("similarity") or 0.0), 4),
+                "entry_id": str(r.get("entry_id") or ""),
+                "title": titles.get(str(r.get("entry_id") or ""), ""),
+                "method": "vector",
+            }
+            for r in (rows or [])
+        ]
+        # Ambang absolut tidak memisahkan relevan vs sampah pada cosine
+        # embed MRL; buang chunk yang jauh di bawah top-1.
+        if vector_chunks and RAG_REL_CUTOFF > 0:
+            floor = max(c["score"] for c in vector_chunks) - RAG_REL_CUTOFF
+            vector_chunks = [c for c in vector_chunks if c["score"] >= floor]
 
-        # Ambang eksplisit (mode banding / pilihan pengguna) berarti uji presisi:
-        # jangan diam-diam jatuh ke pencarian kata kunci, karena hasilnya tidak
-        # lagi mencerminkan ambang yang dipilih. Tanpa ambang eksplisit, fallback
-        # kata kunci tetap dipakai supaya chat biasa tidak kehilangan konteks.
+        keyword_chunks: list[dict[str, Any]] = []
+        if threshold is None:
+            keyword_chunks = [
+                {
+                    "content": chunk,
+                    "score": float(hits),
+                    "entry_id": entry_id,
+                    "title": titles.get(entry_id, ""),
+                    "method": "keyword",
+                }
+                for hits, chunk, entry_id in _keyword_search_scored(query, match_count, scope)
+            ]
+
+        if vector_chunks and keyword_chunks:
+            return {
+                "chunks": _fuse_rrf(vector_chunks, keyword_chunks, match_count),
+                "method": "hybrid",
+                "threshold": round(effective, 4),
+            }
+        if vector_chunks:
+            return {"chunks": vector_chunks, "method": "vector", "threshold": round(effective, 4)}
         if threshold is not None:
             return {"chunks": [], "method": "none", "threshold": round(effective, 4)}
-
-        kw = _keyword_search_scored(query, match_count)
-        chunks = [
-            {
-                "content": chunk,
-                "score": float(hits),
-                "entry_id": entry_id,
-                "title": titles.get(entry_id, ""),
-                "method": "keyword",
-            }
-            for hits, chunk, entry_id in kw
-        ]
         return {
-            "chunks": chunks,
-            "method": "keyword" if chunks else "none",
+            "chunks": keyword_chunks,
+            "method": "keyword" if keyword_chunks else "none",
             "threshold": round(effective, 4),
         }
 
     @staticmethod
-    def semantic_search(query: str, match_count: int = 4) -> list[str]:
+    def semantic_search(query: str, match_count: int = 4, scope: str | None = None) -> list[str]:
         """Vector search dengan threshold (match_knowledge_entries), lalu keyword
         fallback. Hasil di bawah MATCH_THRESHOLD tidak dikirim ke LLM."""
-        result = KnowledgeService.semantic_search_detailed(query, match_count=match_count)
+        result = KnowledgeService.semantic_search_detailed(query, match_count=match_count, scope=scope)
         return [str(c.get("content") or "") for c in result["chunks"]]
 
 

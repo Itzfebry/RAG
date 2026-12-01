@@ -675,7 +675,7 @@ async def upload_knowledge_file(
 
         # Trigger indexing
         try:
-            KnowledgeService.index_entry(entry["id"], content)
+            KnowledgeService.index_entry(entry["id"], content, entry.get("title", ""))
         except Exception as e_idx:
             # Entry baru sudah terlanjur dibuat; agar tidak jadi orphan di DB,
             # hapus best-effort lalu laporkan gagal indeks ke admin.

@@ -224,15 +224,93 @@ def test_merge_models_dedup_and_trim():
 
 
 def test_build_openai_messages_caps_history_and_maps_roles():
-    from backend.agent.agent import _build_openai_messages
+    from backend.agent.agent import HISTORY_MESSAGES, _build_openai_messages
 
-    hist = [{"role": f"role{i}" if i < 12 else "user", "content": f"c{i}"} for i in range(14)]
+    hist = [
+        {"role": f"role{i}" if i < HISTORY_MESSAGES + 2 else "user", "content": f"c{i}"}
+        for i in range(HISTORY_MESSAGES + 4)
+    ]
     # role non-standar dikonversi ke user
     msgs = _build_openai_messages("Q", hist, "SYS")
     assert msgs[0] == {"role": "system", "content": "SYS"}
-    assert len(msgs) == 12  # 10 history + query (system di luar)
+    assert len(msgs) == HISTORY_MESSAGES + 2  # system + history + query
     assert msgs[-1] == {"role": "user", "content": "Q"}
     assert all(m["role"] in ("user", "assistant", "system") for m in msgs)
+
+
+def test_consulting_rules_encode_discovery_and_feasibility_flow():
+    from backend.knowledge.context_builder import BUSINESS_CONSULTING_RULES
+
+    rules = BUSINESS_CONSULTING_RULES.format(brand="ITZ")
+    for section in (
+        "Discovery: Pahami Sebelum Menyarankan",
+        "Pemetaan Kebutuhan ke Teknologi",
+        "Uji Kelayakan Sebelum Solusi Final",
+        "Integritas Proposal",
+        "terkonfirmasi, asumsi, dan belum diketahui",
+        "Human handover",
+        "Jangan tanya lagi jumlah cabang",
+    ):
+        assert section in rules, section
+
+
+def test_consulting_rules_gate_premature_analysis_on_intent():
+    """Niat membangun produk tidak boleh otomatis jadi analisis masalah bisnis."""
+    from backend.knowledge.context_builder import BUSINESS_CONSULTING_RULES
+
+    rules = BUSINESS_CONSULTING_RULES.format(brand="ITZ")
+    for phrase in (
+        "Kenali Maksud Dulu (Intent)",
+        "Niat membangun sesuatu",
+        "TIDAK berarti bisnis klien bermasalah",
+        "Sudut pandang bukan proposal: jangan menyusun arsitektur, stack teknologi, tabel KPI, atau roadmap",
+        "DENGAR → KLARIFIKASI → DISCOVERY",
+        "Jangan mengarang baseline atau target angka",
+    ):
+        assert phrase in rules, phrase
+
+
+def test_discovery_prompt_asks_before_analyzing():
+    from backend.knowledge.context_builder import _build_discovery_prompt
+
+    prompt = _build_discovery_prompt({"name": "ITZ"}, "KB")
+    for phrase in (
+        "Maksud klien",
+        "JANGAN membuat pernyataan masalah, akar masalah",
+        "Beri sudut pandang awal 1-2 kalimat",
+        "Jangan pernah menampilkan label aturan internal",
+        "bukan untuk permintaan membuat produk",
+        "Kontrak Output (prioritas tertinggi",
+        "Mode Percakapan",
+        "adalah Mode Percakapan, bukan Mode Analisis",
+    ):
+        assert phrase in prompt, phrase
+    # Kontrak output harus berada paling akhir supaya paling kuat di mata model.
+    assert prompt.strip().endswith("untuk permintaan seperti itu.")
+
+
+def test_continuity_rules_prevent_repeated_questions():
+    """Pertanyaan yang substansinya sudah dijawab tidak boleh diulang."""
+    from backend.knowledge.context_builder import BUSINESS_CONSULTING_RULES, _build_discovery_prompt
+
+    rules = BUSINESS_CONSULTING_RULES.format(brand="ITZ")
+    for phrase in (
+        "Sebelum bertanya, periksa seluruh history",
+        "Dilarang menanyakan substansi yang sama",
+        "Setiap balasan harus membawa percakapan maju",
+        "Sebut alasan dan konsekuensi secara singkat",
+        "Jangan memaksa keputusan",
+    ):
+        assert phrase in rules, phrase
+
+    prompt = _build_discovery_prompt({"name": "ITZ"}, "KB")
+    for phrase in (
+        "Sebelum bertanya, cek history",
+        "Gali aspek lain yang mengubah keputusan",
+        "Setiap balasan harus menambah satu pemahaman baru",
+        "bandingkan alternatif singkat pada kriteria relevan",
+    ):
+        assert phrase in prompt, phrase
 
 
 def test_build_openai_messages_flattens_list_content():

@@ -666,6 +666,20 @@ details[open] > .js-faq-body {
     linear-gradient(180deg, var(--obsidian-0), #07080d 45%, var(--obsidian-1));
 }
 
+/* Chat: kertas kerja. Ramp ink, satu aksen amber, tanpa wash warna. */
+.chat-field {
+  --chat-bg: #0b0d12;
+  --chat-card: #11141c;
+  --chat-raised: #171b25;
+  --chat-line: rgba(238, 240, 245, 0.09);
+  --chat-text: #eef0f5;
+  --chat-secondary: #a3a9b8;
+  --chat-muted: #7a8296;
+  --chat-accent: #d9a441;
+  background: var(--chat-bg);
+  color: var(--chat-text);
+}
+
 /* Varian kaca */
 .g-frosted {
   position: relative;

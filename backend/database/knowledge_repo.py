@@ -52,7 +52,7 @@ class KnowledgeMixin:
         return _read_local_json("knowledge_categories.json", default_categories)
 
     @staticmethod
-    def get_knowledge_entries(category_slug: str | None = None) -> list[dict[str, Any]]:
+    def get_knowledge_entries(category_slug: str | None = None, scope: str | None = None) -> list[dict[str, Any]]:
         from backend.database.db import _read_local_json, logger, supabase_client
 
         if supabase_client:
@@ -66,6 +66,8 @@ class KnowledgeMixin:
                     )
                 else:
                     query = supabase_client.table("knowledge_entries").select("*, knowledge_categories(slug, name)")
+                if scope:
+                    query = query.eq("scope", scope)
 
                 res = query.execute()
                 if res.data is not None:
@@ -75,7 +77,9 @@ class KnowledgeMixin:
 
         entries = _read_local_json("knowledge_entries.json", [])
         if category_slug:
-            return [e for e in entries if e.get("category_slug") == category_slug]
+            entries = [e for e in entries if e.get("category_slug") == category_slug]
+        if scope:
+            entries = [e for e in entries if str(e.get("scope") or "builtin") == scope]
         return entries
 
     @staticmethod

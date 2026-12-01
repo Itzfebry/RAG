@@ -25,11 +25,18 @@ _SUGGESTION_PREFIX_RE = re.compile(r"^\s*(?:(?:\d+[.)]|[-*\u2022])\s*)+")
 
 
 def _parse_suggestions(text: str) -> list[str]:
-    """Ambil maks 3 pertanyaan lanjutan dari output model (best-effort)."""
+    """Ambil maks 3 balasan lanjutan dari output model (best-effort).
+
+    Saran harus berupa kalimat dari sudut pandang pengguna, bukan pertanyaan
+    asisten. Baris yang berbentuk pertanyaan dibuang agar chip saran tidak
+    berubah menjadi pertanyaan ITZ AI.
+    """
     out: list[str] = []
     for line in str(text or "").splitlines():
         s = _SUGGESTION_PREFIX_RE.sub("", line).strip().strip('"').strip("'").strip()
         if not s or len(s) > 160:
+            continue
+        if s.endswith("?"):
             continue
         if s.lower().startswith(("saran", "pertanyaan lanjutan", "berikut")):
             continue
@@ -38,6 +45,17 @@ def _parse_suggestions(text: str) -> list[str]:
         if len(out) >= 3:
             break
     return out
+
+
+# Saran ditulis sebagai balasan pengguna (orang pertama), bukan pertanyaan
+# lanjutan dari asisten. Chip di UI harus terasa seperti yang akan diketik user.
+_SUGGESTIONS_SYSTEM_PROMPT = (
+    "Kamu membantu pengguna memilih balasan lanjutan. Berdasarkan jawaban asisten terakhir, "
+    "hasilkan tepat 3 balasan singkat yang mungkin dikirim pengguna sebagai jawaban lanjutan. "
+    "Tulis dari sudut pandang pengguna, orang pertama, diawali 'Saya', maksimal 12 kata, "
+    "Bahasa Indonesia. Jangan menulis pertanyaan dan jangan memakai tanda tanya. "
+    "Balas HANYA 3 baris, tanpa nomor, tanpa tanda kutip, tanpa penjelasan."
+)
 
 
 def _clean_chunk(text: str) -> str:
@@ -158,20 +176,25 @@ def _merge_models(primary: str, fallback_raw: Any) -> list[str]:
     return models
 
 
+# Jendela history yang dikirim ke model. Konsultasi multi-tahap butuh fakta
+# dari awal sesi (jenis bisnis, cabang, sistem) supaya AI tidak bertanya ulang.
+HISTORY_MESSAGES = int(os.getenv("CHAT_HISTORY_MESSAGES", "20"))
+
+
 def _build_openai_messages(
     query: str,
     session_history: list[dict[str, str]],
     system_prompt: str,
     document_context: str = "",
 ) -> list[dict[str, str]]:
-    """Susun daftar pesan OpenAI: system + 10 history terakhir + query.
+    """Susun daftar pesan OpenAI: system + HISTORY_MESSAGES history terakhir + query.
 
     Bila ada `document_context`, isinya ditempel di pesan user terakhir tepat
     sebelum pertanyaan supaya model fokus ke dokumen (bukan hanya di system
     prompt yang panjang dan mudah terabaikan).
     """
     messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
-    for msg in session_history[-10:]:
+    for msg in session_history[-HISTORY_MESSAGES:]:
         role = msg.get("role", "user")
         content = msg.get("content", "")
         if isinstance(content, list):
@@ -510,25 +533,17 @@ class AgentOrchestrator:
         return ""
 
     async def _generate_suggestions(self, query: str, answer: str, runtime: dict[str, Any]) -> list[str]:
-        """Buat 3 pertanyaan lanjutan dari model (non-streaming, best-effort)."""
+        """Buat 3 balasan lanjutan dari sudut pandang pengguna (non-streaming, best-effort)."""
         if not self.client or not answer.strip():
             return []
         messages = [
-            {
-                "role": "system",
-                "content": (
-                    "Kamu membantu pengguna memilih pertanyaan lanjutan. Berdasarkan jawaban asisten "
-                    "terakhir, hasilkan tepat 3 pertanyaan lanjutan singkat (maks 12 kata, Bahasa "
-                    "Indonesia) yang paling relevan dan berguna. Balas HANYA 3 baris pertanyaan, "
-                    "tanpa nomor, tanpa tanda kutip, tanpa penjelasan."
-                ),
-            },
+            {"role": "system", "content": _SUGGESTIONS_SYSTEM_PROMPT},
             {
                 "role": "user",
                 "content": (
                     f"Pertanyaan pengguna: {query[:500]}\n\n"
                     f"Jawaban asisten:\n{answer[:2500]}\n\n"
-                    "Berikan 3 pertanyaan lanjutan."
+                    "Berikan 3 balasan yang mungkin dikirim pengguna."
                 ),
             },
         ]
