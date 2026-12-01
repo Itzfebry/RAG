@@ -33,6 +33,7 @@ htmlcov/
 # Runtime generated data & Storage (local fallback — gitignored, never commit)
 data/conversation_memory.json
 data/storage/
+data/backups/
 
 # Live-data migration (berisi bcrypt hash user — jangan di-commit)
 supabase_migration.sql

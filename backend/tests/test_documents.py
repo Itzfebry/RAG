@@ -343,6 +343,30 @@ def test_parse_suggestions_rejects_question_only_output():
     assert _parse_suggestions("Apakah bisa mobile?\nBerapa lama pengerjaan?") == []
 
 
+def test_discovery_suggestions_are_client_voice_and_never_questions():
+    from backend.agent.agent import _discovery_suggestions
+
+    out = _discovery_suggestions(
+        "Apakah aplikasi harus web atau mobile? Integrasi kasir bisa lewat API."
+    )
+    assert 0 < len(out) <= 3
+    assert all(not s.endswith("?") for s in out), out
+    assert all(s.lower().startswith(("saya", "sistem", "anggaran", "bisa", "tolong", "tim", "data")) for s in out), out
+
+
+def test_discovery_suggestions_skip_topics_already_answered():
+    from backend.agent.agent import _discovery_suggestions
+
+    out = _discovery_suggestions(
+        "Untuk integrasi kasir yang hanya bisa ekspor CSV, aplikasi web dan mobile tetap bisa dibuat.",
+        user_said="Saya ingin web dan mobile, kasir saya hanya bisa ekspor CSV, integrasi?",
+    )
+    lowered = " ".join(out).lower()
+    assert "web" not in lowered and "mobile" not in lowered
+    assert "csv" not in lowered
+    assert "integrasi" not in lowered
+
+
 def test_suggestion_prompt_asks_for_user_voice_not_questions():
     from backend.agent.agent import _SUGGESTIONS_SYSTEM_PROMPT
 

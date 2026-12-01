@@ -398,7 +398,7 @@ export default function DiscoveryPage() {
           <Link href="/" className="text-[15px] font-medium tracking-tight text-[var(--chat-text)]">
             ITZ AI
           </Link>
-          <span className="hidden text-[12px] text-[var(--chat-muted)] sm:inline">Discovery</span>
+          <span className="hidden text-[12px] text-[var(--chat-muted)] sm:inline">Konsultasi</span>
           <div className="ml-auto flex items-center gap-1.5">
             <span className="hidden font-mono text-[12px] tabular-nums text-[var(--chat-muted)] sm:inline">
               {usedTurns === null ? `${maxTurns} pesan / sesi` : `${usedTurns}/${maxTurns} pesan`}
@@ -440,13 +440,19 @@ export default function DiscoveryPage() {
           {messages.length === 0 ? (
             <section className="mx-auto w-full max-w-[68ch] pt-10 sm:pt-16">
               <h1 className="text-balance text-[clamp(1.5rem,3vw,2rem)] font-medium leading-[1.15] tracking-[-0.02em] text-[var(--chat-text)]">
-                Ceritakan masalah operasional bisnis Anda
+                Ceritakan bisnis Anda, kami bantu arahkan
               </h1>
               <p className="mt-3 max-w-[60ch] text-[15px] leading-[1.65] text-[var(--chat-secondary)]">
-                Kami memahami operasional, tantangan, dan target Anda lebih dulu. Dari situ sesi ini
-                menyusun profil bisnis dan merekomendasikan langkah yang paling relevan: perbaikan
-                proses, aplikasi, atau penerapan AI.
+                Kami dengarkan dulu: bisnis Anda, cara kerjanya, dan bagian yang paling ingin
+                diperbaiki. Lalu kami bantu memilih solusi paling relevan dari layanan ITZ, dan
+                merangkumnya jadi brief proyek untuk ditindaklanjuti tim kami.
               </p>
+
+              <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-[var(--chat-muted)]">
+                <li>Didengar dulu, bukan langsung ditawari</li>
+                <li>Opsi yang jelas, bukan interogasi</li>
+                <li>Berakhir dengan brief siap kirim</li>
+              </ul>
 
               <div className="mt-8 grid gap-2 sm:grid-cols-2">
                 {STARTERS.map((s) => (
@@ -492,21 +498,42 @@ export default function DiscoveryPage() {
                       <TraceProgress trace={m.statusTrace} />
                     )}
                     {m.suggestions && m.suggestions.length > 0 && !loading && (
-                      <div className="mt-2.5 flex flex-wrap gap-2">
-                        {m.suggestions.slice(0, 3).map((s) => (
-                          <button
-                            key={s}
-                            type="button"
-                            onClick={() => void send(s)}
-                            className={`rounded-lg border border-[var(--chat-line)] px-3 py-1.5 text-[13px] text-[var(--chat-muted)] transition-colors hover:border-white/20 hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)] ${FOCUS}`}
-                          >
-                            {s}
-                          </button>
-                        ))}
+                      <div className="mt-3">
+                        <p className="mb-1.5 text-[11.5px] text-[var(--chat-muted)]">
+                          Lanjutkan dengan
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {m.suggestions.slice(0, 3).map((s) => (
+                            <button
+                              key={s}
+                              type="button"
+                              onClick={() => void send(s)}
+                              className={`rounded-lg border border-[var(--chat-line)] px-3 py-1.5 text-[13px] text-[var(--chat-muted)] transition-colors hover:border-white/20 hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)] ${FOCUS}`}
+                            >
+                              {s}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     )}
                   </div>
                 ),
+              )}
+              {messages.filter((m) => m.role === "user").length >= 3 && !loading && !outOfTurns && (
+                <div className="max-w-[72ch] rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-4">
+                  <p className="text-[14px] leading-[1.6] text-[var(--chat-text)]">
+                    Kalau sudah cukup jelas, saya bisa rangkum percakapan ini jadi brief proyek
+                    untuk tim ITZ tindak lanjuti.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setBriefOpen(true)}
+                    className={`mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#eef0f5] px-3.5 text-[13px] font-medium text-[#0b0d12] transition-colors hover:bg-white ${FOCUS}`}
+                  >
+                    <FileText className="size-3.5" />
+                    Buat brief proyek
+                  </button>
+                </div>
               )}
               <div ref={bottomRef} />
             </div>

@@ -12,10 +12,12 @@ Semua endpoint publik dibatasi `enforce_discovery_limits` (per IP + per sesi).
 """
 
 import json
+import os
 import re
+from html import escape as _esc
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
 try:
@@ -25,7 +27,6 @@ try:
     from backend.database.db import DatabaseService
     from backend.security.discovery_guard import (
         discovery_limits,
-        enforce_discovery_limits,
         is_authenticated,
         normalize_session_id,
     )
@@ -36,7 +37,6 @@ except ImportError:
     from database.db import DatabaseService  # type: ignore
     from security.discovery_guard import (  # type: ignore
         discovery_limits,
-        enforce_discovery_limits,
         is_authenticated,
         normalize_session_id,
     )
@@ -551,6 +551,44 @@ async def _generate_brief(history: list[dict[str, str]], last_message: str | Non
     return _normalize_brief(parsed)
 
 
+def _owner_email() -> str:
+    """Email owner ITZ: OWNER_EMAIL, lalu MAIL_FROM, lalu SMTP_USER."""
+    explicit = os.getenv("OWNER_EMAIL", "").strip()
+    if explicit:
+        return explicit
+    match = re.search(r"[\w.+-]+@[\w.-]+\.\w+", os.getenv("MAIL_FROM", ""))
+    if match:
+        return match.group(0)
+    user = os.getenv("SMTP_USER", "").strip()
+    return user if "@" in user else ""
+
+
+def _email_brief(brief: dict[str, Any], markdown: str, name: str, channel: str, contact: str) -> None:
+    """Kirim brief ke owner (best-effort; tidak menggagalkan penyimpanan)."""
+    to = _owner_email()
+    if not to:
+        logger.warning("[discovery] owner email tidak dikonfigurasi; email brief dilewati")
+        return
+    try:
+        try:
+            from backend.security.otp import MailError, send_mail
+        except ImportError:
+            from security.otp import MailError, send_mail  # type: ignore
+
+        title = str(brief.get("project_title") or "Brief proyek baru")
+        html = (
+            f"<h3>{_esc(title)}</h3>"
+            f"<p>Dari: {_esc(name)} ({_esc(channel)}: {_esc(contact)})</p>"
+            f"<pre style='white-space:pre-wrap;font-family:inherit'>{_esc(markdown)}</pre>"
+        )
+        send_mail(to, f"[Brief Baru] {title} - {name}", html)
+        logger.info("[discovery] brief dikirim ke owner email")
+    except MailError as e:
+        logger.warning(f"[discovery] email brief gagal: {e}")
+    except Exception as e:
+        logger.warning(f"[discovery] email brief error: {e}")
+
+
 # ── Endpoint publik ───────────────────────────────────────────────────────
 
 
@@ -577,7 +615,7 @@ def discovery_config(request: Request, session_id: str | None = None):
 
 
 @router.post("/brief")
-async def save_brief(payload: BriefRequest, request: Request):
+async def save_brief(payload: BriefRequest, request: Request, background: BackgroundTasks):
     """Rangkum sesi jadi brief terstruktur, simpan lead, kembalikan markdown."""
     session_id = normalize_session_id(payload.session_id) or "unknown"
     ip = get_client_ip(request)
@@ -616,6 +654,14 @@ async def save_brief(payload: BriefRequest, request: Request):
         row.get("id"),
         payload.contact_channel,
         len(history),
+    )
+    background.add_task(
+        _email_brief,
+        brief,
+        markdown,
+        payload.name.strip(),
+        payload.contact_channel,
+        payload.contact_value.strip(),
     )
     return {
         "id": row.get("id"),

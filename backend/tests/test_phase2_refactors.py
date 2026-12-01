@@ -270,23 +270,20 @@ def test_consulting_rules_gate_premature_analysis_on_intent():
         assert phrase in rules, phrase
 
 
-def test_discovery_prompt_asks_before_analyzing():
+def test_discovery_prompt_is_consultant_core():
     from backend.knowledge.context_builder import _build_discovery_prompt
 
-    prompt = _build_discovery_prompt({"name": "ITZ"}, "KB")
+    prompt = _build_discovery_prompt({"name": "ITZ"}, "")
     for phrase in (
-        "Maksud klien",
-        "JANGAN membuat pernyataan masalah, akar masalah",
-        "Beri sudut pandang awal 1-2 kalimat",
-        "Jangan pernah menampilkan label aturan internal",
-        "bukan untuk permintaan membuat produk",
-        "Kontrak Output (prioritas tertinggi",
-        "Mode Percakapan",
-        "adalah Mode Percakapan, bukan Mode Analisis",
+        "Peran dan satu tujuan",
+        "memahami bisnis klien lebih dulu",
+        "scope guard",
+        "satu sudut pandang atau arahan",
+        "mengarang fakta tentang bisnis klien",
+        "brief proyek",
+        "Layanan resmi ITZ",
     ):
         assert phrase in prompt, phrase
-    # Kontrak output harus berada paling akhir supaya paling kuat di mata model.
-    assert prompt.strip().endswith("untuk permintaan seperti itu.")
 
 
 def test_continuity_rules_prevent_repeated_questions():
@@ -303,12 +300,12 @@ def test_continuity_rules_prevent_repeated_questions():
     ):
         assert phrase in rules, phrase
 
-    prompt = _build_discovery_prompt({"name": "ITZ"}, "KB")
+    prompt = _build_discovery_prompt({"name": "ITZ"}, "")
     for phrase in (
-        "Sebelum bertanya, cek history",
-        "Gali aspek lain yang mengubah keputusan",
-        "Setiap balasan harus menambah satu pemahaman baru",
-        "bandingkan alternatif singkat pada kriteria relevan",
+        "Jangan mengulang pertanyaan yang sudah dijawab",
+        "Lacak apa yang sudah terkonfirmasi",
+        "Setiap balasan harus membawa klien",
+        "Bila klien ragu memilih, bantu bandingkan dua opsi",
     ):
         assert phrase in prompt, phrase
 

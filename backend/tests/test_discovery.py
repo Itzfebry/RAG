@@ -26,16 +26,23 @@ from backend.security.discovery_guard import (
 # ── Persona konsultan ───────────────────────────────────────────────────
 
 
-def test_discovery_prompt_uses_consultant_rules_and_hides_internal_jargon():
-    prompt = _build_discovery_prompt({"name": "ITZ AI"}, "KB contoh")
+def test_discovery_prompt_uses_consultant_core_and_hides_internal_jargon():
+    prompt = _build_discovery_prompt({"name": "ITZ AI"}, "")
 
-    assert "Fakta yang boleh disebut" in prompt
-    assert "Layanan resmi ITZ AI" in prompt
-    assert "Pengetahuan" not in prompt, "nama bagian internal tidak boleh bocor ke prompt"
-    assert "Nominal rupiah" in prompt
-    assert "HANYA boleh disebut bila tertulis" in prompt
-    assert "KB contoh" in prompt
+    for phrase in (
+        "konsultan bisnis dan teknologi",
+        "Layanan resmi ITZ AI",
+        "scope guard",
+        "tolak dengan satu kalimat ramah",
+        "Aplikasi web",
+        "Chatbot dan knowledge base (RAG)",
+        "Dilarang menyebut angka",
+        "mengarang fakta tentang bisnis klien",
+        "brief proyek",
+    ):
+        assert phrase in prompt, phrase
     assert "{brand}" not in prompt
+    assert "Pengetahuan" not in prompt, "nama bagian internal tidak boleh bocor ke prompt"
 
 
 def test_business_rules_inject_brand_without_leftover_placeholder():

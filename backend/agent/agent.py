@@ -58,6 +58,75 @@ _SUGGESTIONS_SYSTEM_PROMPT = (
 )
 
 
+# Chip saran untuk mode discovery: selalu dari sudut pandang klien (orang
+# pertama), bukan pertanyaan asisten. Dipilih lokal tanpa panggilan model agar
+# balasan tetap cepat dan deterministik.
+_DISCOVERY_SUGGESTIONS = [
+    "Saya ingin aplikasi web dan mobile.",
+    "Sistem kasir saya sekarang hanya bisa ekspor CSV.",
+    "Anggaran saya terbatas, mulai dari yang paling penting.",
+    "Saya perlu integrasi dengan sistem yang sudah dipakai.",
+    "Bisa mulai dari fitur paling sederhana dulu.",
+    "Saya butuh notifikasi otomatis untuk pelanggan.",
+    "Tim saya kecil, jadi solusinya harus mudah dipakai.",
+    "Tolong buatkan brief proyeknya sekarang.",
+    "Data saya masih manual, belum ada sistem digital.",
+    "Saya ingin lihat contoh yang mirip bisnis saya.",
+]
+
+_CONTEXT_SUGGESTIONS = (
+    (("web", "mobile", "ponsel", "hp"), ["Saya ingin aplikasi web dan mobile."]),
+    (
+        ("kasir", "pos", "integrasi", "api", "sistem lama"),
+        ["Sistem kasir saya hanya bisa ekspor CSV.", "Saya perlu integrasi dengan sistem yang sudah ada."],
+    ),
+    (("biaya", "anggaran", "harga", "estimasi"), ["Anggaran saya terbatas, mulai dari yang paling penting."]),
+    (("brief", "proposal", "penawaran"), ["Tolong buatkan brief proyeknya sekarang."]),
+)
+
+
+def _discovery_suggestions(answer: str, user_said: str = "") -> list[str]:
+    """Pilih 3 balasan klien yang relevan tanpa memanggil model.
+
+    Saran yang topiknya sudah disebut klien dibuang, supaya chip mendorong
+    percakapan maju, bukan mengulang hal yang sudah dijawab.
+    """
+    text = str(answer or "").lower()
+    said = str(user_said or "").lower()
+    picked: list[str] = []
+    for keywords, items in _CONTEXT_SUGGESTIONS:
+        if any(k in text for k in keywords):
+            picked.extend(items)
+    start = sum(map(ord, str(answer or ""))) % len(_DISCOVERY_SUGGESTIONS)
+    for item in _DISCOVERY_SUGGESTIONS[start:] + _DISCOVERY_SUGGESTIONS[:start]:
+        if item not in picked:
+            picked.append(item)
+
+    answered = (
+        (("web", "mobile", "ponsel", "hp"), ("web", "mobile")),
+        (("csv",), ("csv",)),
+        (("integrasi", "api"), ("integrasi",)),
+        (("anggaran", "budget", "biaya"), ("anggaran",)),
+        (("brief",), ("brief",)),
+        (("notifikasi",), ("notifikasi",)),
+    )
+    out: list[str] = []
+    for item in picked:
+        low = item.lower()
+        skip = False
+        for said_keys, item_keys in answered:
+            if any(k in said for k in said_keys) and any(k in low for k in item_keys):
+                skip = True
+                break
+        if skip:
+            continue
+        if item not in out:
+            out.append(item)
+        if len(out) >= 3:
+            break
+    return out
+
+
 def _clean_chunk(text: str) -> str:
     if not text:
         return ""
@@ -468,8 +537,17 @@ class AgentOrchestrator:
             yield "data: [DONE]\n\n"
             return
 
-        # Saran pertanyaan lanjutan (best-effort) - diemit sebelum [DONE].
-        suggestions = await self._generate_suggestions(query, "".join(answer_parts), runtime)
+        # Saran lanjutan (best-effort) - diemit sebelum [DONE]. Mode discovery
+        # memakai chip lokal (tanpa LLM kedua) supaya tidak menambah latensi.
+        if prompt_mode == "discovery":
+            user_said = " ".join(
+                str(m.get("content") or "")
+                for m in session_history
+                if str(m.get("role")) == "user"
+            ) + " " + query
+            suggestions = _discovery_suggestions("".join(answer_parts), user_said)
+        else:
+            suggestions = await self._generate_suggestions(query, "".join(answer_parts), runtime)
         if suggestions:
             yield _emit({"suggestions": suggestions})
         if pending_done:

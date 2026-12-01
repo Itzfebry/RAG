@@ -104,6 +104,18 @@ def _send_resend(to: str, subject: str, html: str, api_key: str) -> None:
         raise MailError("Gagal mengirim email. Coba lagi beberapa saat.")
 
 
+def send_mail(to: str, subject: str, html: str) -> None:
+    """Kirim email HTML generik. Raise MailError bila provider tidak ada/gagal."""
+    if os.getenv("SMTP_USER", "").strip() and os.getenv("SMTP_PASSWORD", "").strip():
+        _send_smtp(to, subject, html)
+        return
+    resend_key = os.getenv("RESEND_API_KEY", "").strip()
+    if resend_key:
+        _send_resend(to, subject, html, resend_key)
+        return
+    raise MailError("Layanan email belum dikonfigurasi.")
+
+
 def send_otp_email(to: str, code: str, purpose: str) -> None:
     """Kirim kode OTP. Raise MailError jika pengiriman gagal."""
     if purpose == PURPOSE_RESET:

@@ -4,6 +4,7 @@ import json
 import os
 import random
 import re
+import time as _t
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
@@ -37,6 +38,24 @@ except ImportError:
 router = APIRouter(prefix="/api", tags=["Chat"])
 v1_router = APIRouter(prefix="/v1", tags=["OpenAI Compatible"])
 agent_orchestrator = AgentOrchestrator()
+
+
+# Gate budget token harian. Query token_usage ke Supabase memakan sekitar
+# satu detik; hasilnya di-cache 60 detik supaya tidak masuk jalur kritis
+# setiap pesan chat.
+_token_budget_cache: dict = {"at": 0.0, "blocked": False}
+
+
+def _token_budget_exhausted() -> bool:
+    now = _t.time()
+    if now - _token_budget_cache["at"] > 60:
+        try:
+            stats = DatabaseService.get_token_stats(1)
+            blocked = int(stats.get("budget", 0) or 0) > 0 and (stats.get("remaining") or 0) <= 0
+        except Exception:
+            blocked = False
+        _token_budget_cache.update(at=now, blocked=blocked)
+    return bool(_token_budget_cache["blocked"])
 
 
 def _sanitize_model_list(models: list[str], active: str) -> list[str]:
@@ -429,8 +448,7 @@ async def stream_chat(payload: ChatRequest, request: Request):
             raise HTTPException(status_code=403, detail="Trial habis - login untuk melanjutkan chat")
         reservation = {"mode": "trial"}
 
-    budget_stats = DatabaseService.get_token_stats(1)
-    if budget_stats.get("budget", 0) > 0 and (budget_stats.get("remaining") or 0) <= 0:
+    if _token_budget_exhausted():
         raise HTTPException(status_code=503, detail="Budget token harian habis - coba lagi besok atau hubungi admin")
 
     history_dicts = [m.model_dump() for m in payload.history] if payload.history else []
@@ -446,7 +464,6 @@ async def stream_chat(payload: ChatRequest, request: Request):
             "first_chat": len(history_dicts) == 0,
         }
     # capture model/resolved latency for analytics - non-blocking
-    import time as _t
 
     t0 = _t.perf_counter()
 
