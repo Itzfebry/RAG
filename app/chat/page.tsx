@@ -16,7 +16,9 @@ import {
 } from "lucide-react";
 import Markdown from "@/components/chat/markdown";
 import BriefPanel from "@/components/discovery/BriefPanel";
-import BusinessIntelligencePanel from "@/components/discovery/BusinessIntelligencePanel";
+import BusinessIntelligencePanel, {
+  STAGES,
+} from "@/components/discovery/BusinessIntelligencePanel";
 import { aiStatus } from "@/lib/ai-status";
 import { apiErrorMessage, SERVER_UNAVAILABLE_MESSAGE } from "@/lib/fetch-api";
 import type { DiscoveryConfig, DiscoveryContextResult, DiscoveryState } from "@/lib/api-types";
@@ -479,6 +481,10 @@ export default function DiscoveryPage() {
   /* ── Render ────────────────────────────────────────────────────────── */
 
   const canBrief = history.some((m) => m.role === "assistant" && m.content.trim().length > 0);
+  const stageIdx = Math.max(
+    0,
+    STAGES.findIndex((s) => s.key === (discoveryState?.discovery_stage ?? "not_started")),
+  );
 
   return (
     <div className="chat-field min-h-dvh overflow-x-clip font-sans">
@@ -719,6 +725,21 @@ export default function DiscoveryPage() {
               >
                 <ChevronDown className={`size-4 ${loading ? "animate-bounce" : ""}`} aria-hidden />
               </button>
+            )}
+            {messages.length > 0 && (
+              <div className="mb-2 flex items-center gap-2.5 text-[11.5px] text-[var(--chat-muted)]">
+                <span className="flex items-center gap-1" aria-hidden>
+                  {STAGES.map((s, i) => (
+                    <span
+                      key={s.key}
+                      className={`h-1 w-3.5 rounded-full transition-colors ${
+                        i <= stageIdx ? "bg-[var(--chat-accent)]/80" : "bg-white/10"
+                      }`}
+                    />
+                  ))}
+                </span>
+                <span>Tahap: {STAGES[stageIdx].label}</span>
+              </div>
             )}
             <div className="pb-1">
               {/* Toolbar mobile: aksi yang tidak tersedia di sidebar kecil. */}

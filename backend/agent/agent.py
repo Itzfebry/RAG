@@ -84,20 +84,97 @@ _CONTEXT_SUGGESTIONS = (
     (("brief", "proposal", "penawaran"), ["Tolong buatkan brief proyeknya sekarang."]),
 )
 
+# Chip per fase discovery. Dipilih menurut pertanyaan terakhir asisten supaya
+# saran terasa maju mengikuti alur, bukan tiga chip generik yang sama terus.
+_PHASE_CHIPS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        ("dijual", "produk", "jasa", "layanan", "bidang", "bergerak", "model bisnis"),
+        (
+            "Saya menjual produk fisik ke pelanggan.",
+            "Bisnis saya bergerak di bidang jasa.",
+            "Ada beberapa jenis layanan dengan harga berbeda.",
+            "Pelanggan saya campuran perorangan dan bisnis.",
+        ),
+    ),
+    (
+        ("mengganggu", "kendala", "hambatan", "masalah", "keluhan", "diperbaiki", "menyita"),
+        (
+            "Antrean pelanggan sering menumpuk.",
+            "Rekap manual menyita waktu tiap malam.",
+            "Stok sering selisih antara catatan dan fisik.",
+            "Tim kewalahan menjawab pertanyaan yang sama.",
+        ),
+    ),
+    (
+        ("berapa", "per hari", "sehari", "per minggu", "per bulan", "jam", "dampak", "rugi"),
+        (
+            "Puluhan pesanan per hari.",
+            "Tim kehilangan beberapa jam sehari.",
+            "Ada puluhan pelanggan per cabang.",
+            "Kesalahan rekap terjadi beberapa kali sebulan.",
+        ),
+    ),
+    (
+        ("sistem", "selama ini", "alat", "spreadsheet", "buku", "terhubung", "integrasi"),
+        (
+            "Saat ini masih pakai buku dan spreadsheet.",
+            "Sudah ada kasir, tapi belum terhubung.",
+            "Belum ada sistem digital sama sekali.",
+            "Data tersebar di beberapa file berbeda.",
+        ),
+    ),
+    (
+        ("anggaran", "biaya", "tenggat", "deadline", "prioritas", "mana yang", "dulu"),
+        (
+            "Anggaran saya terbatas, tolong urutkan prioritasnya.",
+            "Saya ingin mulai dari bagian paling mendesak.",
+            "Saya lebih butuh hasil cepat daripada fitur lengkap.",
+            "Tenggat internal kami cukup ketat.",
+        ),
+    ),
+    (
+        ("berhasil", "kriteria", "target", "ukur", "harapan", "sukses"),
+        (
+            "Target saya mengurangi keluhan pelanggan.",
+            "Saya ingin rekap harian otomatis.",
+            "Yang penting tim bisa pakai tanpa pelatihan panjang.",
+            "Saya ingin data penjualan bisa dilihat kapan saja.",
+        ),
+    ),
+)
+
 
 def _discovery_suggestions(answer: str, user_said: str = "") -> list[str]:
     """Pilih 3 balasan klien yang relevan tanpa memanggil model.
 
-    Saran yang topiknya sudah disebut klien dibuang, supaya chip mendorong
-    percakapan maju, bukan mengulang hal yang sudah dijawab.
+    Fase dideteksi dari pertanyaan terakhir asisten, lalu chip per fase
+    digabung dengan chip umum yang dirotasi per giliran. Saran yang topiknya
+    sudah disebut klien dibuang, supaya chip mendorong percakapan maju, bukan
+    mengulang hal yang sudah dijawab.
     """
     text = str(answer or "").lower()
     said = str(user_said or "").lower()
+
+    # Pertanyaan terakhir lebih akurat daripada seluruh balasan (yang memuat
+    # ringkasan jawaban klien dan bisa memicu fase yang salah).
+    last_question = ""
+    for sentence in re.split(r"(?<=[.!?])\s+", str(answer or "")):
+        if sentence.strip().endswith("?"):
+            last_question = sentence.lower()
+
     picked: list[str] = []
+    # Topik yang disebut asisten (web/mobile, kasir, anggaran) lebih spesifik
+    # daripada fase, jadi didahulukan.
     for keywords, items in _CONTEXT_SUGGESTIONS:
         if any(k in text for k in keywords):
             picked.extend(items)
-    start = sum(map(ord, str(answer or ""))) % len(_DISCOVERY_SUGGESTIONS)
+
+    for keywords, items in _PHASE_CHIPS:
+        if any(k in last_question for k in keywords):
+            picked.extend(item for item in items if item not in picked)
+            break
+
+    start = (len(said) + len(text) // 3) % len(_DISCOVERY_SUGGESTIONS)
     for item in _DISCOVERY_SUGGESTIONS[start:] + _DISCOVERY_SUGGESTIONS[:start]:
         if item not in picked:
             picked.append(item)
@@ -540,11 +617,11 @@ class AgentOrchestrator:
         # Saran lanjutan (best-effort) - diemit sebelum [DONE]. Mode discovery
         # memakai chip lokal (tanpa LLM kedua) supaya tidak menambah latensi.
         if prompt_mode == "discovery":
-            user_said = " ".join(
-                str(m.get("content") or "")
-                for m in session_history
-                if str(m.get("role")) == "user"
-            ) + " " + query
+            user_said = (
+                " ".join(str(m.get("content") or "") for m in session_history if str(m.get("role")) == "user")
+                + " "
+                + query
+            )
             suggestions = _discovery_suggestions("".join(answer_parts), user_said)
         else:
             suggestions = await self._generate_suggestions(query, "".join(answer_parts), runtime)

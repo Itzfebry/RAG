@@ -20,7 +20,7 @@ interface Props {
   onChange?: (next: DiscoveryState) => void;
 }
 
-const STAGES: { key: DiscoveryStage; label: string }[] = [
+export const STAGES: { key: DiscoveryStage; label: string }[] = [
   { key: "not_started", label: "Belum mulai" },
   { key: "information_gathering", label: "Mengumpulkan info" },
   { key: "business_understanding", label: "Memahami bisnis" },
