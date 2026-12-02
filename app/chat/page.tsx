@@ -109,7 +109,7 @@ export default function DiscoveryPage() {
   const [discoveryState, setDiscoveryState] = useState<DiscoveryState | null>(null);
   const [insightLoading, setInsightLoading] = useState(false);
   const [insightOpen, setInsightOpen] = useState(false);
-  const [starterIdx, setStarterIdx] = useState(0);
+  const [starterOrder, setStarterOrder] = useState<number[]>(() => STARTERS.map((_, i) => i));
   const [starterPaused, setStarterPaused] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
@@ -193,12 +193,22 @@ export default function DiscoveryPage() {
     el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
-  /* Rekomendasi prompt tampilan awal: bergilir tiap 3 detik. Dijeda saat
-     kursor/fokus ada di kartu (WCAG 2.2.2) dan dihentikan begitu chat mulai. */
+  /* Rekomendasi prompt tampilan awal: 4 kartu, isinya bertukar acak tiap 3 detik
+     supaya terasa hidup. Dijeda saat hover/focus (WCAG 2.2.2) dan berhenti
+     begitu chat dimulai. */
   useEffect(() => {
     if (messages.length > 0 || starterPaused) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = window.setInterval(() => setStarterIdx((i) => (i + 1) % STARTERS.length), 3000);
+    const t = window.setInterval(() => {
+      setStarterOrder((prev) => {
+        const a = Math.floor(Math.random() * prev.length);
+        let b = Math.floor(Math.random() * prev.length);
+        if (b === a) b = (b + 1) % prev.length;
+        const next = [...prev];
+        [next[a], next[b]] = [next[b], next[a]];
+        return next;
+      });
+    }, 3000);
     return () => window.clearInterval(t);
   }, [messages.length, starterPaused]);
 
@@ -459,20 +469,24 @@ export default function DiscoveryPage() {
                 merangkumnya jadi brief proyek untuk ditindaklanjuti tim kami.
               </p>
 
-              <button
-                key={starterIdx}
-                type="button"
-                onClick={() => void send(STARTERS[starterIdx])}
-                onMouseEnter={() => setStarterPaused(true)}
-                onMouseLeave={() => setStarterPaused(false)}
-                onFocus={() => setStarterPaused(true)}
-                onBlur={() => setStarterPaused(false)}
-                className={`group mt-8 flex min-h-[76px] w-full animate-in fade-in items-center rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-4 text-left duration-500 hover:border-white/20 hover:bg-[var(--chat-raised)] motion-reduce:animate-none ${FOCUS}`}
-              >
-                <span className="text-[14px] leading-[1.55] text-[var(--chat-secondary)] group-hover:text-[var(--chat-text)]">
-                  {STARTERS[starterIdx]}
-                </span>
-              </button>
+              <div className="mt-8 grid gap-2 sm:grid-cols-2">
+                {starterOrder.map((starterIndex, slot) => (
+                  <button
+                    key={`${slot}:${starterIndex}`}
+                    type="button"
+                    onClick={() => void send(STARTERS[starterIndex])}
+                    onMouseEnter={() => setStarterPaused(true)}
+                    onMouseLeave={() => setStarterPaused(false)}
+                    onFocus={() => setStarterPaused(true)}
+                    onBlur={() => setStarterPaused(false)}
+                    className={`group flex min-h-[76px] animate-in fade-in slide-in-from-bottom-2 zoom-in-95 items-center rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-4 text-left duration-300 hover:border-white/20 hover:bg-[var(--chat-raised)] motion-reduce:animate-none ${FOCUS}`}
+                  >
+                    <span className="text-[14px] leading-[1.55] text-[var(--chat-secondary)] group-hover:text-[var(--chat-text)]">
+                      {STARTERS[starterIndex]}
+                    </span>
+                  </button>
+                ))}
+              </div>
 
               <p className="mt-6 text-[12px] text-[var(--chat-muted)]">
                 Tanpa akun &middot; {maxTurns} pesan per sesi
