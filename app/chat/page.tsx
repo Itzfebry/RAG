@@ -241,6 +241,16 @@ export default function DiscoveryPage() {
     [messages],
   );
 
+  /* Saran lanjutan terakhir: tetap tampil saat balasan baru sedang disusun,
+     jadi rekomendasi tidak hilang selama streaming. */
+  const carriedSuggestions = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.role === "assistant" && m.suggestions?.length) return m.suggestions;
+    }
+    return [] as string[];
+  }, [messages]);
+
   /* Ekstraksi konteks bisnis: satu panggilan model, dipanggil berkala. */
   const extractContext = useCallback(async () => {
     if (!sessionId) return;
@@ -529,30 +539,31 @@ export default function DiscoveryPage() {
                       <div className="prose-itz text-[15px] leading-[1.7] text-[var(--chat-secondary)]">
                         <Markdown>{m.content}</Markdown>
                       </div>
-                    ) : (
+                    ) : carriedSuggestions.length === 0 ? (
                       <ITZStreaming trace={m.statusTrace} />
-                    )}
-                    {m.suggestions && m.suggestions.length > 0 && !loading && (
-                      <div className="mt-3">
-                        <p className="mb-1.5 text-[11.5px] text-[var(--chat-muted)]">
-                          Lanjutkan dengan
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                          {m.suggestions.slice(0, 3).map((s) => (
-                            <button
-                              key={s}
-                              type="button"
-                              onClick={() => void send(s)}
-                              className={`rounded-lg border border-[var(--chat-line)] px-3 py-1.5 text-[13px] text-[var(--chat-muted)] transition-colors hover:border-white/20 hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)] ${FOCUS}`}
-                            >
-                              {s}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                    ) : null}
                   </div>
                 ),
+              )}
+              {carriedSuggestions.length > 0 && (
+                <div className="max-w-[72ch]">
+                  <p className="mb-1.5 text-[11.5px] text-[var(--chat-muted)]">
+                    Lanjutkan dengan
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {carriedSuggestions.slice(0, 3).map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => void send(s)}
+                        disabled={loading}
+                        className={`rounded-lg border border-[var(--chat-line)] px-3 py-1.5 text-[13px] text-[var(--chat-muted)] transition-colors hover:border-white/20 hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)] disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
               {messages.filter((m) => m.role === "user").length >= 3 && !loading && !outOfTurns && (
                 <div className="max-w-[72ch] rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-4">
