@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Info, Loader2, Plus, X } from "lucide-react";
+import { Check, ChevronDown, Circle, Info, Loader2, Plus, X } from "lucide-react";
 import type {
   DiscoveryField,
   DiscoveryItem,
@@ -29,11 +29,14 @@ export const STAGES: { key: DiscoveryStage; label: string }[] = [
   { key: "assessment_ready", label: "Siap asesmen" },
 ];
 
-const STATUS: Record<DiscoveryStatus, { label: string; dot: string }> = {
-  confirmed: { label: "Terkonfirmasi", dot: "bg-emerald-400" },
-  inferred: { label: "Perkiraan", dot: "bg-amber-400" },
-  needs_validation: { label: "Perlu cek", dot: "bg-sky-400" },
-  unknown: { label: "Belum ada", dot: "bg-white/25" },
+const STATUS: Record<
+  DiscoveryStatus,
+  { label: string; short: string; dot: string; Icon: typeof Check }
+> = {
+  confirmed: { label: "Terkonfirmasi", short: "Terisi", dot: "text-emerald-600", Icon: Check },
+  inferred: { label: "Perkiraan", short: "Perkiraan", dot: "text-amber-600", Icon: Circle },
+  needs_validation: { label: "Perlu cek", short: "Perlu cek", dot: "text-sky-600", Icon: Circle },
+  unknown: { label: "Belum diisi", short: "", dot: "text-[var(--chat-muted)]", Icon: Circle },
 };
 
 /** Kerangka kosong: panel tetap bisa diisi manual sebelum model mengekstrak apa pun. */
@@ -63,18 +66,21 @@ function clone(state: DiscoveryState): DiscoveryState {
 function Badge({ status, compact = false }: { status: DiscoveryStatus; compact?: boolean }) {
   const s = STATUS[status] ?? STATUS.unknown;
   if (compact) {
+    const { Icon } = s;
     return (
       <span
-        role="img"
-        aria-label={s.label}
         title={s.label}
-        className={`size-1.5 shrink-0 rounded-full ${s.dot}`}
-      />
+        className={`inline-flex shrink-0 items-center gap-1 text-[10.5px] ${s.dot}`}
+      >
+        <Icon className="size-3" aria-hidden />
+        {s.short}
+      </span>
     );
   }
+  const { Icon } = s;
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-[var(--chat-muted)]">
-      <span className={`size-1.5 rounded-full ${s.dot}`} />
+    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-[var(--chat-muted)]">
+      <Icon className={`size-3 ${s.dot}`} aria-hidden />
       {s.label}
     </span>
   );
@@ -119,7 +125,7 @@ function EditLine({
           e.currentTarget.blur();
         }
       }}
-      className={`w-full min-w-0 flex-1 rounded-md border-b border-transparent bg-transparent px-1 py-0.5 text-[12.5px] leading-[1.45] text-[var(--chat-text)]/90 outline-none transition-colors placeholder:text-[var(--chat-muted)] hover:border-white/10 focus:border-[var(--chat-accent)]/60 focus:bg-[var(--chat-raised)] ${
+      className={`w-full min-w-0 flex-1 rounded-md border-b border-transparent bg-transparent px-1 py-0.5 text-[12.5px] leading-[1.45] text-[var(--chat-text)]/90 outline-none transition-colors placeholder:text-[var(--chat-muted)] hover:border-[var(--chat-line)] focus:border-[var(--chat-accent)]/60 focus:bg-[var(--chat-raised)] ${
         align === "right" ? "text-right" : "text-left"
       } ${className}`}
     />
@@ -189,7 +195,7 @@ function Hint({ text }: { text: string }) {
         }}
         className="flex size-4 items-center justify-center rounded-full text-[var(--chat-muted)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-secondary)]"
       >
-        <Info className="size-3" />
+        <Info className="size-3.5" />
       </button>
       {open &&
         style &&
@@ -198,7 +204,7 @@ function Hint({ text }: { text: string }) {
           <span
             role="tooltip"
             style={style}
-            className="pointer-events-none z-[70] rounded-lg border border-white/12 bg-[#11141c] px-3 py-2 text-left text-[11.5px] leading-[1.5] text-[#d5d9e2] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.7)]"
+            className="pointer-events-none z-[70] rounded-lg border border-[var(--chat-line)] bg-[var(--chat-raised)] px-3 py-2 text-left text-[11.5px] leading-[1.5] text-[var(--chat-secondary)] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.7)]"
           >
             {text}
           </span>,
@@ -208,21 +214,25 @@ function Hint({ text }: { text: string }) {
   );
 }
 
-/** Satu seksi berkas: bisa dibuka-tutup; ringkas secara default. */
+/** Satu seksi berkas: bisa dibuka-tutup; ringkas secara default.
+    `count` = jumlah isian terisi, dipakai untuk ringkasan & menandai seksi kosong. */
 function Section({
   index,
   title,
   hint,
   aside,
+  count,
   children,
 }: {
   index: string;
   title: string;
   hint?: string;
   aside?: React.ReactNode;
+  count?: number;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(index === "01");
+  const empty = count === 0;
   return (
     <section className="border-t border-[var(--chat-line)]">
       <div className="flex items-center gap-2 px-4 py-2.5">
@@ -235,7 +245,13 @@ function Section({
           <span className="font-mono text-[10px] tabular-nums text-[var(--chat-muted)]">
             {index}
           </span>
-          <span className="text-[12px] text-[var(--chat-secondary)]">{title}</span>
+          <span
+            className={`truncate text-[12.5px] ${
+              empty ? "text-[var(--chat-muted)]" : "text-[var(--chat-text)]"
+            }`}
+          >
+            {title}
+          </span>
           <ChevronDown
             className={`size-3.5 shrink-0 text-[var(--chat-muted)] transition-transform ${
               open ? "rotate-180" : ""
@@ -244,6 +260,11 @@ function Section({
           />
         </button>
         <div className="flex shrink-0 items-center gap-2">
+          {typeof count === "number" && (
+            <span className="text-[11px] text-[var(--chat-muted)]">
+              {empty ? "Kosong" : `${count} terisi`}
+            </span>
+          )}
           {hint && <Hint text={hint} />}
           {aside}
         </div>
@@ -280,7 +301,7 @@ function ProfileRow({
           value={shown}
           align="left"
           ariaLabel={label}
-          placeholder={isList ? "pisah dengan koma" : "—"}
+          placeholder={isList ? "Tambah, pisah dengan koma" : "Belum diisi"}
           onCommit={(v) =>
             onCommit({
               value: v,
@@ -346,7 +367,7 @@ function EditableList({
               aria-label={`Hapus ${title} ${i + 1}`}
               className="mt-0.5 shrink-0 rounded-md p-1 text-[var(--chat-muted)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)]"
             >
-              <X className="size-3" />
+              <X className="size-3.5" />
             </button>
           )}
         </div>
@@ -452,6 +473,15 @@ export default function BusinessIntelligencePanel({
   const stageLabel = stageIndex >= 0 ? STAGES[stageIndex].label : STAGES[0].label;
   const progress = stageIndex <= 0 ? 0 : (stageIndex / (STAGES.length - 1)) * 100;
   const profile = (state ?? EMPTY_STATE).business_profile;
+  const filled = (items: DiscoveryItem[]) => items.filter((i) => i.value.trim()).length;
+  const profileCount = [
+    profile.business_name.value,
+    profile.industry.value,
+    profile.business_model.value,
+    profile.business_scale.value,
+    profile.products_services.value.length ? "x" : "",
+    profile.target_customers.value.length ? "x" : "",
+  ].filter(Boolean).length;
 
   const patch = (mutator: (next: DiscoveryState) => void) => {
     if (!onChange) return;
@@ -477,14 +507,14 @@ export default function BusinessIntelligencePanel({
         <div className="flex items-center gap-2">
           <h2 className="text-[13px] font-medium text-[var(--chat-text)]">Berkas kerja</h2>
           {loading && (
-            <Loader2 className="size-3 animate-spin text-[var(--chat-muted)]" aria-hidden />
+            <Loader2 className="size-3.5 animate-spin text-[var(--chat-muted)]" aria-hidden />
           )}
           <span className="ml-auto inline-flex items-center gap-1.5 text-[11.5px] text-[var(--chat-secondary)]">
             <span className="size-1.5 rounded-full bg-[var(--chat-accent)]" />
             {stageLabel}
           </span>
         </div>
-        <div className="mt-2.5 h-0.5 overflow-hidden rounded-full bg-white/10">
+        <div className="mt-2.5 h-0.5 overflow-hidden rounded-full bg-[var(--chat-line)]">
           <div
             className="h-full rounded-full bg-[var(--chat-accent)]/70 transition-[width] duration-500"
             style={{ width: `${Math.max(4, progress)}%` }}
@@ -495,6 +525,7 @@ export default function BusinessIntelligencePanel({
       <Section
         index="01"
         title="Profil bisnis"
+        count={profileCount}
         hint="Identitas inti bisnis: nama, industri, model pendapatan, skala, produk/jasa, dan pelanggan yang dilayani."
       >
         <div className="divide-y divide-[var(--chat-line)]">
@@ -556,6 +587,7 @@ export default function BusinessIntelligencePanel({
       <Section
         index="02"
         title="Tantangan"
+        count={filled((state ?? EMPTY_STATE).business_challenges)}
         hint="Hambatan operasional yang Anda sebutkan, beserta bagian proses yang paling terasa dampaknya."
       >
         <EditableList
@@ -570,6 +602,7 @@ export default function BusinessIntelligencePanel({
       <Section
         index="03"
         title="Tujuan"
+        count={filled((state ?? EMPTY_STATE).business_objectives)}
         hint="Hasil bisnis yang ingin dicapai, misalnya hemat waktu, naik omzet, atau mengurangi kesalahan manual."
       >
         <TextRows
@@ -581,6 +614,10 @@ export default function BusinessIntelligencePanel({
       <Section
         index="04"
         title="Alur &amp; sistem"
+        count={filled([
+          ...(state ?? EMPTY_STATE).current_workflows,
+          ...(state ?? EMPTY_STATE).existing_systems,
+        ])}
         hint="Cara kerja saat ini dan alat yang dipakai: langkah proses, aplikasi, spreadsheet, atau komunikasi antar tim."
       >
         <TextRows
@@ -595,6 +632,7 @@ export default function BusinessIntelligencePanel({
       <Section
         index="05"
         title="Peluang solusi"
+        count={filled((state ?? EMPTY_STATE).technology_opportunities)}
         hint="Titik perbaikan yang layak diotomasi atau disederhanakan, dari masalah dan tujuan yang sudah jelas."
       >
         <OpportunityList
@@ -604,7 +642,7 @@ export default function BusinessIntelligencePanel({
       </Section>
 
       {state && state.recommendations.length > 0 && (
-        <Section index="06" title="Rekomendasi">
+        <Section index="06" title="Rekomendasi" count={state.recommendations.length}>
           <div className="space-y-2">
             {state.recommendations.slice(0, 3).map((rec) => (
               <div key={rec.name} className="rounded-lg bg-[var(--chat-raised)]/60 p-2.5">
@@ -632,7 +670,11 @@ export default function BusinessIntelligencePanel({
       )}
 
       {state && state.open_questions.length > 0 && (
-        <Section index={state.recommendations.length > 0 ? "07" : "06"} title="Perlu dikonfirmasi">
+        <Section
+          index={state.recommendations.length > 0 ? "07" : "06"}
+          title="Perlu dikonfirmasi"
+          count={state.open_questions.length}
+        >
           <ul className="space-y-1">
             {state.open_questions.slice(0, 5).map((q) => (
               <li key={q} className="text-[12px] leading-[1.5] text-[var(--chat-secondary)]">
@@ -643,7 +685,7 @@ export default function BusinessIntelligencePanel({
         </Section>
       )}
 
-      <p className="border-t border-[var(--chat-line)] px-4 py-2.5 text-[11.5px] leading-[1.5] text-[var(--chat-muted)]">
+      <p className="border-t border-[var(--chat-line)] px-4 py-2.5 text-[12px] leading-[1.5] text-[var(--chat-muted)]">
         {onChange
           ? "Klik teks mana pun untuk mengoreksi. Perubahan langsung dipakai di sesi ini."
           : "Diperbarui dari kelengkapan informasi, bukan jumlah pesan."}

@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
-import MotionProvider from "@/components/motion-provider";
+import type { Viewport } from "next";
 
-export const metadata: Metadata = {
-  title: { absolute: "Discovery — ITZ AI" },
-  description:
-    "Ceritakan masalah bisnis Anda dan lihat langsung bagaimana sistem RAG ITZ memilih sumber, menyusun jawaban, dan merekomendasikan integrasi AI yang masuk akal.",
+/* Samakan warna chrome browser (address bar / status bar) dengan latar chat
+   supaya tidak ada kontras kasar antara browser dan aplikasi. */
+export const viewport: Viewport = {
+  themeColor: "#faf8f4",
+  colorScheme: "light",
 };
 
 export default function ChatLayout({ children }: { children: React.ReactNode }) {
-  return <MotionProvider>{children}</MotionProvider>;
+  return children;
 }

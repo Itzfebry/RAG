@@ -130,14 +130,14 @@ export default function BriefPanel({ open, onClose, sessionId, history, authenti
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm sm:p-8">
-      <div className="g-dark my-auto w-full max-w-3xl rounded-2xl p-5 sm:p-6">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#201d19]/50 p-4 backdrop-blur-sm sm:p-8">
+      <div className="my-auto w-full max-w-3xl rounded-2xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-5 shadow-[0_30px_80px_-40px_rgba(30,26,21,0.6)] sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="font-heading text-[22px] font-medium tracking-[-0.02em] text-white">
+            <h2 className="font-serif text-[22px] font-normal tracking-[-0.01em] text-[var(--chat-text)]">
               {result ? "Brief proyek Anda siap" : "Simpan brief proyek"}
             </h2>
-            <p className="mt-1 max-w-[58ch] text-[13.5px] leading-[1.6] text-white/50">
+            <p className="mt-1.5 max-w-[58ch] text-[13.5px] leading-[1.6] text-[var(--chat-secondary)]">
               {result
                 ? "Ringkasan ini dibuat dari percakapan kita. Unduh atau salin untuk dibagikan ke tim Anda."
                 : "Kami merangkum percakapan ini menjadi brief terstruktur: masalah, solusi, integrasi, estimasi kasar, dan langkah berikutnya."}
@@ -147,7 +147,7 @@ export default function BriefPanel({ open, onClose, sessionId, history, authenti
             type="button"
             onClick={onClose}
             aria-label="Tutup"
-            className="rounded-full p-1.5 text-white/50 transition-colors hover:bg-white/10 hover:text-white"
+            className="rounded-full p-1.5 text-[var(--chat-muted)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)]"
           >
             <X className="size-4" />
           </button>
@@ -156,21 +156,17 @@ export default function BriefPanel({ open, onClose, sessionId, history, authenti
         {!result ? (
           <div className="mt-5 space-y-3.5">
             <label className="block">
-              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/45">
-                Nama / perusahaan
-              </span>
+              <span className="text-[12px] text-[var(--chat-muted)]">Nama / perusahaan</span>
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Nama Anda atau nama usaha"
-                className="mt-1.5 w-full rounded-xl border border-white/10 bg-black/35 px-3.5 py-2.5 text-[14px] text-white placeholder:text-white/30 focus:border-[color:var(--spectral-violet)]/60 focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-[var(--chat-line)] bg-[var(--chat-bg)] px-3.5 py-2.5 text-[14px] text-[var(--chat-text)] placeholder:text-[var(--chat-muted)] focus:border-[var(--chat-accent)]/60 focus:outline-none"
               />
             </label>
 
             <div>
-              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/45">
-                Dihubungi lewat
-              </span>
+              <span className="text-[12px] text-[var(--chat-muted)]">Dihubungi lewat</span>
               <div className="mt-1.5 flex gap-2">
                 {(Object.keys(CHANNEL_LABEL) as Channel[]).map((key) => (
                   <button
@@ -179,8 +175,8 @@ export default function BriefPanel({ open, onClose, sessionId, history, authenti
                     onClick={() => setChannel(key)}
                     className={`rounded-full border px-3 py-1.5 text-[12.5px] transition-colors ${
                       channel === key
-                        ? "border-[color:var(--spectral-violet)]/60 bg-[color:var(--spectral-violet)]/15 text-white"
-                        : "border-white/10 text-white/55 hover:border-white/20 hover:text-white/80"
+                        ? "border-[var(--chat-accent)]/50 bg-[var(--chat-accent)]/12 text-[var(--chat-accent-ink)]"
+                        : "border-[var(--chat-line)] text-[var(--chat-muted)] hover:text-[var(--chat-text)]"
                     }`}
                   >
                     {CHANNEL_LABEL[key]}
@@ -190,7 +186,7 @@ export default function BriefPanel({ open, onClose, sessionId, history, authenti
             </div>
 
             <label className="block">
-              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/45">
+              <span className="text-[12px] text-[var(--chat-muted)]">
                 {channel === "email"
                   ? "Alamat email"
                   : channel === "whatsapp"
@@ -201,16 +197,16 @@ export default function BriefPanel({ open, onClose, sessionId, history, authenti
                 value={contact}
                 onChange={(e) => setContact(e.target.value)}
                 placeholder={channel === "email" ? "nama@perusahaan.com" : "+62 812 3456 7890"}
-                className="mt-1.5 w-full rounded-xl border border-white/10 bg-black/35 px-3.5 py-2.5 text-[14px] text-white placeholder:text-white/30 focus:border-[color:var(--spectral-violet)]/60 focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-[var(--chat-line)] bg-[var(--chat-bg)] px-3.5 py-2.5 text-[14px] text-[var(--chat-text)] placeholder:text-[var(--chat-muted)] focus:border-[var(--chat-accent)]/60 focus:outline-none"
               />
             </label>
 
-            <p className="text-[12px] leading-[1.6] text-white/35">
+            <p className="text-[12px] leading-[1.6] text-[var(--chat-muted)]">
               Kontak hanya dipakai tim ITZ untuk menindaklanjuti brief ini. Tidak ada email massal.
             </p>
 
             {error && (
-              <p className="rounded-lg border border-red-400/25 bg-red-400/10 px-3 py-2 text-[13px] text-red-200">
+              <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-700">
                 {error}
               </p>
             )}
@@ -219,7 +215,7 @@ export default function BriefPanel({ open, onClose, sessionId, history, authenti
               type="button"
               onClick={() => void submit()}
               disabled={loading}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#fafafa] px-5 text-[14px] font-medium text-[#05060a] transition-transform hover:scale-[1.01] disabled:opacity-50"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--chat-text)] px-5 text-[14px] font-medium text-[var(--chat-bg)] transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               {loading ? (
                 <Loader2 className="size-4 animate-spin" />
@@ -236,7 +232,7 @@ export default function BriefPanel({ open, onClose, sessionId, history, authenti
                 <button
                   type="button"
                   onClick={download}
-                  className="inline-flex h-10 items-center gap-2 rounded-full bg-[#fafafa] px-4 text-[13px] font-medium text-[#05060a] transition-transform hover:scale-[1.02]"
+                  className="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--chat-text)] px-4 text-[13px] font-medium text-[var(--chat-bg)] transition-opacity hover:opacity-90"
                 >
                   <Download className="size-4" />
                   Unduh .md
@@ -244,10 +240,10 @@ export default function BriefPanel({ open, onClose, sessionId, history, authenti
                 <button
                   type="button"
                   onClick={() => void copy()}
-                  className="inline-flex h-10 items-center gap-2 rounded-full border border-white/15 px-4 text-[13px] text-white/80 transition-colors hover:border-white/25 hover:text-white"
+                  className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--chat-line)] px-4 text-[13px] text-[var(--chat-secondary)] transition-colors hover:text-[var(--chat-text)]"
                 >
                   {copied ? (
-                    <Check className="size-4 text-emerald-300" />
+                    <Check className="size-4 text-emerald-600" />
                   ) : (
                     <Copy className="size-4" />
                   )}
@@ -256,26 +252,26 @@ export default function BriefPanel({ open, onClose, sessionId, history, authenti
                 <button
                   type="button"
                   onClick={onClose}
-                  className="ml-auto inline-flex h-10 items-center rounded-full px-3 text-[13px] text-white/50 transition-colors hover:text-white"
+                  className="ml-auto inline-flex h-10 items-center rounded-full px-3 text-[13px] text-[var(--chat-muted)] transition-colors hover:text-[var(--chat-text)]"
                 >
                   Kembali ke percakapan
                 </button>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-3">
-                <p className="text-[13px] leading-[1.55] text-white/60">
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--chat-line)] bg-[var(--chat-bg)] px-4 py-3">
+                <p className="text-[13px] leading-[1.55] text-[var(--chat-secondary)]">
                   Brief sudah siap. Login untuk mengunduh atau menyalinnya.
                 </p>
                 <Link
                   href="/login"
-                  className="inline-flex size-8 items-center justify-center rounded-full text-white/45 transition-colors hover:bg-white/10 hover:text-white"
+                  className="inline-flex size-8 items-center justify-center rounded-full text-[var(--chat-muted)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)]"
                 >
-                  <LogIn className="size-3.5" />
+                  <LogIn className="size-4" />
                 </Link>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="inline-flex h-9 items-center rounded-full px-3 text-[13px] text-white/50 transition-colors hover:text-white"
+                  className="inline-flex h-9 items-center rounded-full px-3 text-[13px] text-[var(--chat-muted)] transition-colors hover:text-[var(--chat-text)]"
                 >
                   Kembali
                 </button>
@@ -283,15 +279,15 @@ export default function BriefPanel({ open, onClose, sessionId, history, authenti
             )}
 
             {authenticated && (
-              <div className="mt-4 max-h-[52vh] overflow-y-auto rounded-xl border border-white/[0.08] bg-black/30 p-4">
-                <pre className="whitespace-pre-wrap font-sans text-[13px] leading-[1.7] text-white/75">
+              <div className="mt-4 max-h-[52vh] overflow-y-auto rounded-xl border border-[var(--chat-line)] bg-[var(--chat-bg)] p-4">
+                <pre className="whitespace-pre-wrap font-sans text-[13px] leading-[1.7] text-[var(--chat-secondary)]">
                   {result.markdown}
                 </pre>
               </div>
             )}
 
             {error && (
-              <p className="mt-3 rounded-lg border border-red-400/25 bg-red-400/10 px-3 py-2 text-[13px] text-red-200">
+              <p className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-700">
                 {error}
               </p>
             )}

@@ -10,6 +10,7 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
+  --font-serif: var(--font-newsreader);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -140,11 +141,11 @@
 }
 .prose-itz :where(h2) {
   font-size: 1.16em;
-  color: rgb(250 250 250);
+  color: rgb(28 25 21);
 }
 .prose-itz :where(h3) {
   font-size: 1.06em;
-  color: rgb(217 164 65);
+  color: var(--chat-accent-ink);
 }
 .prose-itz :where(ul, ol) {
   margin-top: 0.85em;
@@ -169,17 +170,17 @@
   width: 5px;
   height: 5px;
   border-radius: 9999px;
-  background: rgb(217 164 65);
+  background: var(--chat-accent);
 }
 .prose-itz :where(ul ul > li)::before {
   width: 5px;
   height: 5px;
   border-radius: 2px;
   transform: rotate(45deg);
-  background: rgba(217, 164, 65, 0.5);
+  background: color-mix(in srgb, var(--chat-accent) 50%, transparent);
 }
 .prose-itz :where(ol > li)::marker {
-  color: rgb(217 164 65);
+  color: var(--chat-accent-ink);
   font-weight: 600;
   font-size: 0.92em;
 }
@@ -190,21 +191,21 @@
 }
 .prose-itz :where(strong) {
   font-weight: 600;
-  color: rgb(250 250 250);
+  color: rgb(28 25 21);
 }
 .prose-itz :where(a) {
-  color: rgb(217 164 65);
+  color: var(--chat-accent-ink);
   text-decoration: underline;
-  text-decoration-color: rgba(217, 164, 65, 0.4);
+  text-decoration-color: color-mix(in srgb, var(--chat-accent-ink) 40%, transparent);
   text-underline-offset: 2px;
   transition: text-decoration-color 0.15s;
 }
 .prose-itz :where(a:hover) {
-  text-decoration-color: rgb(217 164 65);
+  text-decoration-color: var(--chat-accent-ink);
 }
 .prose-itz :where(hr) {
   border: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(30, 26, 21, 0.12);
   margin: 1.6em 0;
 }
 .prose-itz :where(img) {
@@ -222,51 +223,37 @@
   margin: 0;
 }
 .prose-itz :where(blockquote) {
-  border-left: 2px solid rgba(217, 164, 65, 0.5);
+  border-left: 2px solid var(--chat-accent);
   padding-left: 1.1em;
-  color: rgb(178 184 197);
+  color: rgb(85 80 74);
   font-style: normal;
   margin: 1em 0;
-  background: rgba(217, 164, 65, 0.045);
+  background: rgba(200, 132, 28, 0.07);
   border-radius: 0 10px 10px 0;
   padding-top: 0.6em;
   padding-bottom: 0.6em;
   padding-right: 0.9em;
 }
 .prose-itz :where(:not(pre) > code) {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(30, 26, 21, 0.05);
+  border: 1px solid rgba(30, 26, 21, 0.08);
   border-radius: 5px;
   padding: 1px 5px;
   font-size: 0.88em;
-  color: rgb(240 220 180);
+  color: rgb(122 74 18);
 }
 .prose-itz :where(pre) {
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: linear-gradient(135deg, #0d0d0f 0%, #0a0a0c 100%);
+  border: 1px solid rgba(30, 26, 21, 0.1);
+  background: #f4f1ea;
   border-radius: 12px;
   overflow-x: auto;
   margin-top: 1.2em;
   margin-bottom: 1.2em;
   padding: 1em 1.2em;
-  box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
   position: relative;
 }
 .prose-itz :where(pre)::before {
   content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 12px;
-  padding: 1px;
-  background: linear-gradient(135deg, rgba(217, 164, 65, 0.18), rgba(255, 255, 255, 0.04));
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  opacity: 0.4;
 }
 .prose-itz :where(code)::before,
 .prose-itz :where(code)::after {
@@ -278,57 +265,57 @@
   padding: 0 !important;
   font-size: 13.5px;
   line-height: 1.65;
-  color: rgb(226 232 240);
+  color: rgb(45 40 34);
   display: block;
 }
 /* Code syntax colors */
 .prose-itz :where(pre code .keyword) {
-  color: rgb(199 146 234);
+  color: rgb(126 34 206);
 }
 .prose-itz :where(pre code .string) {
-  color: rgb(163 230 53);
+  color: rgb(21 94 48);
 }
 .prose-itz :where(pre code .function) {
-  color: rgb(129 212 250);
+  color: rgb(30 64 175);
 }
 .prose-itz :where(pre code .comment) {
-  color: rgb(113 113 122);
+  color: rgb(120 113 108);
   font-style: italic;
 }
 .prose-itz :where(pre code .number) {
-  color: rgb(251 191 36);
+  color: rgb(154 52 18);
 }
 .prose-itz :where(pre code .operator) {
-  color: rgb(248 113 113);
+  color: rgb(190 24 93);
 }
 .prose-itz :where(table) {
   border-collapse: separate;
   border-spacing: 0;
   overflow: hidden;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(30, 26, 21, 0.1);
   width: 100%;
   margin: 1em 0;
 }
 .prose-itz :where(th) {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(30, 26, 21, 0.04);
   font-weight: 600;
   font-size: 13px;
   letter-spacing: 0;
-  color: rgb(226 232 240);
+  color: rgb(32 29 25);
   padding: 10px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-bottom: 1px solid rgba(30, 26, 21, 0.1);
 }
 .prose-itz :where(td) {
   padding: 10px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(30, 26, 21, 0.07);
   font-size: 13.5px;
 }
 .prose-itz :where(tr:last-child td) {
   border-bottom: 0;
 }
 .prose-itz :where(tbody tr:hover td) {
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(30, 26, 21, 0.03);
 }
 
 /* Caret berkedip di ekor jawaban yang sedang streaming. */
@@ -731,18 +718,46 @@ details[open] > .js-faq-body {
     linear-gradient(180deg, var(--obsidian-0), #07080d 45%, var(--obsidian-1));
 }
 
-/* Chat: kertas kerja. Ramp ink, satu aksen amber, tanpa wash warna. */
+/* Chat: meja kerja terang. Ramp warm paper, satu aksen ember, tanpa wash warna. */
 .chat-field {
-  --chat-bg: #0b0d12;
-  --chat-card: #11141c;
-  --chat-raised: #171b25;
-  --chat-line: rgba(238, 240, 245, 0.09);
-  --chat-text: #eef0f5;
-  --chat-secondary: #a3a9b8;
-  --chat-muted: #7a8296;
-  --chat-accent: #d9a441;
+  --chat-bg: #faf8f4;
+  --chat-card: #ffffff;
+  --chat-raised: #f2efe9;
+  --chat-line: rgba(30, 26, 21, 0.11);
+  --chat-text: #201d19;
+  --chat-secondary: #55504a;
+  --chat-muted: #6f6a61;
+  --chat-accent: #c8841c;
+  --chat-accent-ink: #8a540c;
   background: var(--chat-bg);
   color: var(--chat-text);
+}
+
+/* Scrollbar terang khusus chat (global memakai thumb putih untuk tema gelap). */
+.chat-field *::-webkit-scrollbar-thumb {
+  background: rgba(30, 26, 21, 0.18);
+}
+.chat-field * {
+  scrollbar-color: rgba(30, 26, 21, 0.18) transparent;
+}
+
+/* Satu set ikon: satu stroke. Lucide default 2; chat memakai 1.5. */
+.chat-field svg.lucide {
+  stroke-width: 1.5;
+}
+
+/* Titik indikator streaming: gelombang opasitas halus, bukan pantulan. */
+@keyframes itz-dot {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.itz-dot {
+  animation: itz-dot 1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 /* Varian kaca */

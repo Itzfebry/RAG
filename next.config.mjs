@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Badge dev (tombol "N") mengambang tanpa label dan membingungkan saat review UI.
+  devIndicators: false,
   // Next 16 wajib daftar allowlist quality. 90 dipakai gambar layanan
   // (screenshot berteks) supaya re-encode tidak menghaluskan detail.
   images: {

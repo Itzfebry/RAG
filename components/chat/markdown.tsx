@@ -49,7 +49,7 @@ function CodeBlock({ children }: { children?: React.ReactNode }) {
         type="button"
         onClick={copy}
         aria-label={copied ? "Tersalin" : "Salin kode"}
-        className="absolute right-2 top-2 inline-flex size-7 items-center justify-center rounded-md border border-white/10 bg-black/40 text-zinc-400 opacity-0 transition-opacity hover:text-zinc-100 focus-visible:opacity-100 group-hover/code:opacity-100"
+        className="absolute right-2 top-2 inline-flex size-7 items-center justify-center rounded-md border border-[var(--chat-line)] bg-[var(--chat-card)] text-[var(--chat-muted)] opacity-0 transition-opacity hover:text-[var(--chat-text)] focus-visible:opacity-100 group-hover/code:opacity-100"
       >
         {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
       </button>
