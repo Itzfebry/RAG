@@ -2,7 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUp, Check, Compass, FileText, Loader2, RotateCcw, X } from "lucide-react";
+import {
+  ArrowUp,
+  ChevronDown,
+  Compass,
+  FileText,
+  Loader2,
+  RotateCcw,
+  X,
+} from "lucide-react";
 import Markdown from "@/components/chat/markdown";
 import BriefPanel from "@/components/discovery/BriefPanel";
 import BusinessIntelligencePanel from "@/components/discovery/BusinessIntelligencePanel";
@@ -37,41 +45,29 @@ const STARTERS = [
   "Butuh sistem untuk tim lapangan yang sering bekerja di luar kantor.",
 ];
 
-/** Jejak tahap AI yang sudah dilalui; tahap terakhir berdenyut. */
-function TraceProgress({ trace }: { trace?: string[] }) {
-  const steps = trace?.length ? trace : ["REQUEST_RECEIVED"];
+/** Indikator streaming: label ITZ AI + titik berdenyut + tahap aktif. */
+function ITZStreaming({ trace }: { trace?: string[] }) {
+  const key = trace?.length ? trace[trace.length - 1] : "REQUEST_RECEIVED";
+  const s = aiStatus(key);
   return (
-    <ol aria-label="Progres AI" className="space-y-1.5">
-      {steps.map((key, i) => {
-        const s = aiStatus(key);
-        const active = i === steps.length - 1;
-        return (
-          <li key={`${key}-${i}`} className="flex items-start gap-2.5">
-            <span className="mt-[5px] flex size-3 shrink-0 items-center justify-center">
-              {active ? (
-                <Loader2 className="size-3 animate-spin text-[var(--chat-muted)]" />
-              ) : (
-                <Check className="size-3 text-[var(--chat-muted)]/70" />
-              )}
-            </span>
-            <div className="min-w-0">
-              <p
-                className={`text-[13px] leading-[1.5] ${
-                  active ? "text-[var(--chat-secondary)]" : "text-[var(--chat-muted)]/70"
-                }`}
-              >
-                {s.label}
-              </p>
-              {active && s.description && (
-                <p className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--chat-muted)]">
-                  {s.description}
-                </p>
-              )}
-            </div>
-          </li>
-        );
-      })}
-    </ol>
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2 text-[14px] font-medium text-[var(--chat-secondary)]">
+        <span>ITZ AI</span>
+        <span className="flex items-center gap-1" aria-hidden>
+          {[0, 1, 2].map((i) => (
+            <span
+              key={i}
+              className="size-1.5 animate-bounce rounded-full bg-[var(--chat-muted)]"
+              style={{ animationDelay: `${i * 150}ms` }}
+            />
+          ))}
+        </span>
+        <span className="sr-only">sedang menyusun jawaban</span>
+      </div>
+      {s.description && (
+        <p className="text-[12.5px] leading-[1.5] text-[var(--chat-muted)]">{s.description}</p>
+      )}
+    </div>
   );
 }
 
@@ -109,8 +105,10 @@ export default function DiscoveryPage() {
   const [discoveryState, setDiscoveryState] = useState<DiscoveryState | null>(null);
   const [insightLoading, setInsightLoading] = useState(false);
   const [insightOpen, setInsightOpen] = useState(false);
+  const [mobileCardOpen, setMobileCardOpen] = useState(false);
   const [starterOrder, setStarterOrder] = useState<number[]>(() => STARTERS.map((_, i) => i));
   const [starterPaused, setStarterPaused] = useState(false);
+  const [atBottom, setAtBottom] = useState(true);
 
   const abortRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -188,10 +186,28 @@ export default function DiscoveryPage() {
     }
   }, [discoveryState, sessionId]);
 
+  /* Auto-scroll hanya saat user masih di dasar; kalau ia scroll ke atas,
+     biarkan posisinya dan munculkan tombol "ke bawah". */
   useEffect(() => {
     const el = document.scrollingElement;
+    if (!el) return;
+    const onScroll = () =>
+      setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 120);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!atBottom) return;
+    const el = document.scrollingElement;
     el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [messages]);
+  }, [messages, atBottom]);
+
+  const scrollToBottom = () => {
+    const el = document.scrollingElement;
+    el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    setAtBottom(true);
+  };
 
   /* Rekomendasi prompt tampilan awal: 4 kartu, isinya bertukar acak tiap 5 detik
      supaya terasa hidup. Dijeda saat hover/focus (WCAG 2.2.2) dan berhenti
@@ -455,7 +471,7 @@ export default function DiscoveryPage() {
         </div>
       </header>
 
-      <div className="mx-auto flex max-w-[1120px] gap-8 px-5 pb-8 pt-6 sm:px-6">
+      <div className="mx-auto flex max-w-[1120px] gap-8 px-5 pb-8 pt-6 sm:px-6 lg:mr-[41px] xl:mx-auto">
         {/* Kolom percakapan */}
         <main className="flex min-h-[calc(100dvh-7rem)] min-w-0 flex-1 flex-col">
           {messages.length === 0 ? (
@@ -514,7 +530,7 @@ export default function DiscoveryPage() {
                         <Markdown>{m.content}</Markdown>
                       </div>
                     ) : (
-                      <TraceProgress trace={m.statusTrace} />
+                      <ITZStreaming trace={m.statusTrace} />
                     )}
                     {m.suggestions && m.suggestions.length > 0 && !loading && (
                       <div className="mt-3">
@@ -557,9 +573,65 @@ export default function DiscoveryPage() {
             </div>
           )}
 
+          {/* Sidebar disembunyikan di layar kecil: kartu berkas kerja ditampilkan
+              langsung di kolom chat, bisa dibuka-tutup agar tidak menutup percakapan. */}
+          <div data-mobile-card className="mt-8 scroll-mt-16 lg:hidden">
+            <button
+              type="button"
+              onClick={() => {
+                const next = !mobileCardOpen;
+                setMobileCardOpen(next);
+                if (next) {
+                  requestAnimationFrame(() =>
+                    document
+                      .querySelector("[data-mobile-card]")
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                  );
+                }
+              }}
+              aria-expanded={mobileCardOpen}
+              className={`flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] px-4 py-3 text-left transition-colors hover:bg-[var(--chat-raised)] ${FOCUS}`}
+            >
+              <span className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-[var(--chat-text)]">
+                  Berkas kerja
+                </span>
+                {insightLoading && (
+                  <Loader2 className="size-3 animate-spin text-[var(--chat-muted)]" aria-hidden />
+                )}
+              </span>
+              <span className="flex items-center gap-1 text-[12px] text-[var(--chat-muted)]">
+                {mobileCardOpen ? "Tutup" : "Lihat detail"}
+                <ChevronDown
+                  className={`size-4 transition-transform ${mobileCardOpen ? "rotate-180" : ""}`}
+                  aria-hidden
+                />
+              </span>
+            </button>
+            {mobileCardOpen && (
+              <div className="mt-2">
+                <BusinessIntelligencePanel
+                  state={discoveryState}
+                  loading={insightLoading}
+                  onChange={setDiscoveryState}
+                />
+              </div>
+            )}
+          </div>
+
           {/* Composer: menempel di bawah kolom percakapan, tetap terlihat saat
               riwayat panjang (sticky) maupun saat halaman masih kosong. */}
           <div className="sticky bottom-0 z-20 mt-auto bg-[var(--chat-bg)] pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-4">
+            {!atBottom && messages.length > 0 && (
+              <button
+                type="button"
+                onClick={scrollToBottom}
+                aria-label="Ke pesan terbaru"
+                className={`absolute -top-11 left-1/2 inline-flex size-9 -translate-x-1/2 items-center justify-center rounded-full border border-[var(--chat-line)] bg-[var(--chat-raised)] text-[var(--chat-secondary)] shadow-lg transition-colors hover:bg-[var(--chat-card)] hover:text-[var(--chat-text)] ${FOCUS}`}
+              >
+                <ChevronDown className={`size-4 ${loading ? "animate-bounce" : ""}`} aria-hidden />
+              </button>
+            )}
             <div className="pb-1">
               {/* Toolbar mobile: aksi yang tidak tersedia di sidebar kecil. */}
               <div className="mb-2 flex gap-2 lg:hidden">
@@ -634,15 +706,14 @@ export default function DiscoveryPage() {
         </main>
 
         {/* Sidebar desktop */}
-        <aside className="-mr-[20px] sticky top-[72px] hidden max-h-[calc(100dvh-6rem)] w-[340px] shrink-0 self-start space-y-3 overflow-y-auto lg:block">
+        <aside className="-mr-[65px] sticky top-[72px] hidden max-h-[calc(100dvh-6rem)] w-[320px] shrink-0 self-start space-y-3 overflow-y-auto lg:block">
           <BusinessIntelligencePanel
             state={discoveryState}
             loading={insightLoading}
             onChange={setDiscoveryState}
-            className="lg:ml-[20px]"
           />
 
-          <section className="ml-[20px] rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-4">
+          <section className="rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[12px] font-medium text-[var(--chat-secondary)]">
                 Sisa sesi
