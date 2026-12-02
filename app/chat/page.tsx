@@ -193,7 +193,7 @@ export default function DiscoveryPage() {
     el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
-  /* Rekomendasi prompt tampilan awal: 4 kartu, isinya bertukar acak tiap 3 detik
+  /* Rekomendasi prompt tampilan awal: 4 kartu, isinya bertukar acak tiap 5 detik
      supaya terasa hidup. Dijeda saat hover/focus (WCAG 2.2.2) dan berhenti
      begitu chat dimulai. */
   useEffect(() => {
@@ -208,7 +208,7 @@ export default function DiscoveryPage() {
         [next[a], next[b]] = [next[b], next[a]];
         return next;
       });
-    }, 3000);
+    }, 5000);
     return () => window.clearInterval(t);
   }, [messages.length, starterPaused]);
 
@@ -479,7 +479,7 @@ export default function DiscoveryPage() {
                     onMouseLeave={() => setStarterPaused(false)}
                     onFocus={() => setStarterPaused(true)}
                     onBlur={() => setStarterPaused(false)}
-                    className={`group flex min-h-[76px] animate-in fade-in slide-in-from-bottom-2 zoom-in-95 items-center rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-4 text-left duration-300 hover:border-white/20 hover:bg-[var(--chat-raised)] motion-reduce:animate-none ${FOCUS}`}
+                    className={`group flex min-h-[76px] animate-in fade-in slide-in-from-bottom-4 items-center rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-4 text-left duration-1000 hover:border-white/20 hover:bg-[var(--chat-raised)] motion-reduce:animate-none ${FOCUS}`}
                   >
                     <span className="text-[14px] leading-[1.55] text-[var(--chat-secondary)] group-hover:text-[var(--chat-text)]">
                       {STARTERS[starterIndex]}
