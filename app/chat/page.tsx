@@ -616,7 +616,7 @@ export default function DiscoveryPage() {
         </main>
 
         {/* Sidebar desktop */}
-        <aside className="sticky top-[72px] hidden max-h-[calc(100dvh-6rem)] w-[288px] shrink-0 self-start space-y-3 overflow-y-auto lg:block">
+        <aside className="sticky top-[72px] hidden max-h-[calc(100dvh-6rem)] w-[320px] shrink-0 self-start space-y-3 overflow-y-auto lg:block">
           <BusinessIntelligencePanel
             state={discoveryState}
             loading={insightLoading}
