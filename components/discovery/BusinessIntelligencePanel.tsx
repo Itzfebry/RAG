@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Info, Loader2, Plus, X } from "lucide-react";
+import { ChevronDown, Info, Loader2, Plus, X } from "lucide-react";
 import type {
   DiscoveryField,
   DiscoveryItem,
@@ -60,8 +60,18 @@ function clone(state: DiscoveryState): DiscoveryState {
   return JSON.parse(JSON.stringify(state)) as DiscoveryState;
 }
 
-function Badge({ status }: { status: DiscoveryStatus }) {
+function Badge({ status, compact = false }: { status: DiscoveryStatus; compact?: boolean }) {
   const s = STATUS[status] ?? STATUS.unknown;
+  if (compact) {
+    return (
+      <span
+        role="img"
+        aria-label={s.label}
+        title={s.label}
+        className={`size-1.5 shrink-0 rounded-full ${s.dot}`}
+      />
+    );
+  }
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-[var(--chat-muted)]">
       <span className={`size-1.5 rounded-full ${s.dot}`} />
@@ -198,7 +208,7 @@ function Hint({ text }: { text: string }) {
   );
 }
 
-/** Satu seksi berkas: nomor urut di gutter, isi di kolom kanan. */
+/** Satu seksi berkas: bisa dibuka-tutup; ringkas secara default. */
 function Section({
   index,
   title,
@@ -212,21 +222,33 @@ function Section({
   aside?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const [open, setOpen] = useState(index === "01");
   return (
-    <section className="grid grid-cols-[20px_minmax(0,1fr)] gap-x-2.5 border-t border-[var(--chat-line)] px-4 py-3">
-      <span className="pt-[3px] font-mono text-[10px] tabular-nums text-[var(--chat-muted)]">
-        {index}
-      </span>
-      <div className="min-w-0">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="flex items-center gap-1 text-[12px] text-[var(--chat-secondary)]">
-            {title}
-            {hint && <Hint text={hint} />}
-          </h3>
+    <section className="border-t border-[var(--chat-line)]">
+      <div className="flex items-center gap-2 px-4 py-2.5">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+        >
+          <span className="font-mono text-[10px] tabular-nums text-[var(--chat-muted)]">
+            {index}
+          </span>
+          <span className="text-[12px] text-[var(--chat-secondary)]">{title}</span>
+          <ChevronDown
+            className={`size-3.5 shrink-0 text-[var(--chat-muted)] transition-transform ${
+              open ? "rotate-180" : ""
+            }`}
+            aria-hidden
+          />
+        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          {hint && <Hint text={hint} />}
           {aside}
         </div>
-        <div className="mt-1.5">{children}</div>
       </div>
+      {open && <div className="px-4 pb-3 pl-[46px]">{children}</div>}
     </section>
   );
 }
@@ -248,23 +270,26 @@ function ProfileRow({
   const shown = listField ? listField.value.join(", ") : (field?.value ?? "");
   const status: DiscoveryStatus = listField ? listField.status : (field?.status ?? "unknown");
   return (
-    <div className="flex items-center gap-2 py-0.5">
-      <span className="flex w-[96px] shrink-0 items-center gap-1 text-[12px] text-[var(--chat-muted)]">
+    <div className="py-1.5">
+      <div className="flex items-center gap-1 text-[11px] text-[var(--chat-muted)]">
         {label}
         <Hint text={hint} />
-      </span>
-      <EditLine
-        value={shown}
-        ariaLabel={label}
-        placeholder={isList ? "pisah dengan koma" : "—"}
-        onCommit={(v) =>
-          onCommit({
-            value: v,
-            status: v ? "confirmed" : "unknown",
-          })
-        }
-      />
-      {shown && <Badge status={status} />}
+      </div>
+      <div className="mt-1 flex items-center gap-2">
+        <EditLine
+          value={shown}
+          align="left"
+          ariaLabel={label}
+          placeholder={isList ? "pisah dengan koma" : "—"}
+          onCommit={(v) =>
+            onCommit({
+              value: v,
+              status: v ? "confirmed" : "unknown",
+            })
+          }
+        />
+        {shown && <Badge status={status} compact />}
+      </div>
     </div>
   );
 }

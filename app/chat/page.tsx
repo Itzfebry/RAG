@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUp,
+  ArrowUpRight,
   Check,
   ChevronDown,
   Compass,
@@ -493,7 +494,10 @@ export default function DiscoveryPage() {
           <Link href="/" className="text-[15px] font-medium tracking-tight text-[var(--chat-text)]">
             ITZ AI
           </Link>
-          <span className="hidden text-[12px] text-[var(--chat-muted)] sm:inline">Konsultasi</span>
+          <span className="hidden items-center gap-3 text-[12px] text-[var(--chat-muted)] sm:flex">
+            <span className="h-3.5 w-px bg-[var(--chat-line)]" aria-hidden />
+            Konsultasi
+          </span>
           <div className="ml-auto flex items-center gap-1.5">
             <span className="hidden font-mono text-[12px] tabular-nums text-[var(--chat-muted)] sm:inline">
               {usedTurns === null ? `${maxTurns} pesan / sesi` : `${usedTurns}/${maxTurns} pesan`}
@@ -533,11 +537,14 @@ export default function DiscoveryPage() {
         {/* Kolom percakapan */}
         <main className="flex min-h-[calc(100dvh-7rem)] min-w-0 flex-1 flex-col">
           {messages.length === 0 ? (
-            <section className="mx-auto w-full max-w-[68ch] pt-10 sm:pt-16">
-              <h1 className="text-balance text-[clamp(1.5rem,3vw,2rem)] font-medium leading-[1.15] tracking-[-0.02em] text-[var(--chat-text)]">
+            <section className="mx-auto my-auto w-full max-w-[68ch] py-10">
+              <p className="text-[11.5px] font-medium uppercase tracking-[0.14em] text-[var(--chat-muted)]">
+                Konsultasi bisnis
+              </p>
+              <h1 className="mt-3 text-balance text-[clamp(1.55rem,3vw,2.05rem)] font-medium leading-[1.14] tracking-[-0.025em] text-[var(--chat-text)]">
                 Ceritakan bisnis Anda, kami bantu arahkan
               </h1>
-              <p className="mt-3 max-w-[60ch] text-[15px] leading-[1.65] text-[var(--chat-secondary)]">
+              <p className="mt-3.5 max-w-[58ch] text-[14.5px] leading-[1.7] text-[var(--chat-secondary)]">
                 Kami dengarkan dulu: bisnis Anda, cara kerjanya, dan bagian yang paling ingin
                 diperbaiki. Lalu kami bantu memilih solusi paling relevan dari layanan ITZ, dan
                 merangkumnya jadi brief proyek untuk ditindaklanjuti tim kami.
@@ -553,11 +560,18 @@ export default function DiscoveryPage() {
                     onMouseLeave={() => setStarterPaused(false)}
                     onFocus={() => setStarterPaused(true)}
                     onBlur={() => setStarterPaused(false)}
-                    className={`group flex min-h-[76px] animate-in fade-in slide-in-from-bottom-4 items-center rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-4 text-left duration-1000 hover:border-white/20 hover:bg-[var(--chat-raised)] motion-reduce:animate-none ${FOCUS}`}
+                    className={`group flex min-h-[76px] animate-in fade-in slide-in-from-bottom-3 items-start gap-3 rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)]/70 p-4 text-left duration-700 hover:border-[var(--chat-accent)]/30 hover:bg-[var(--chat-card)] motion-reduce:animate-none ${FOCUS}`}
                   >
-                    <span className="text-[14px] leading-[1.55] text-[var(--chat-secondary)] group-hover:text-[var(--chat-text)]">
+                    <span className="mt-px font-mono text-[10px] tabular-nums text-[var(--chat-muted)]">
+                      {String(slot + 1).padStart(2, "0")}
+                    </span>
+                    <span className="flex-1 text-[13.5px] leading-[1.55] text-[var(--chat-secondary)] group-hover:text-[var(--chat-text)]">
                       {STARTERS[starterIndex]}
                     </span>
+                    <ArrowUpRight
+                      className="mt-0.5 size-3.5 shrink-0 text-[var(--chat-muted)] opacity-0 transition-opacity group-hover:opacity-100"
+                      aria-hidden
+                    />
                   </button>
                 ))}
               </div>
@@ -571,7 +585,7 @@ export default function DiscoveryPage() {
               {messages.map((m) =>
                 m.role === "user" ? (
                   <div key={m.id} className="flex justify-end">
-                    <div className="max-w-[85%] rounded-xl border border-[var(--chat-line)] bg-[var(--chat-raised)] px-4 py-2.5 text-[14.5px] leading-[1.6] text-[var(--chat-text)]">
+                    <div className="max-w-[85%] rounded-2xl rounded-br-md border border-[var(--chat-line)] bg-[var(--chat-raised)] px-4 py-2.5 text-[14.5px] leading-[1.6] text-[var(--chat-text)]">
                       {m.content}
                     </div>
                   </div>
@@ -581,11 +595,11 @@ export default function DiscoveryPage() {
                     className="group/msg max-w-[72ch]"
                     aria-busy={m.id === streamingId}
                   >
-                    <div className="mb-1.5 flex items-baseline gap-2">
-                      <span className="text-[12px] font-medium text-[var(--chat-secondary)]">
+                    <div className="mb-2 flex items-center gap-2">
+                      <span className="grid size-6 shrink-0 place-items-center rounded-md border border-[var(--chat-accent)]/25 bg-[var(--chat-accent)]/10 text-[10px] font-semibold tracking-tight text-[var(--chat-accent)]">
                         ITZ
                       </span>
-                      <span className="text-[12px] text-[var(--chat-muted)]">Konsultan</span>
+                      <span className="text-[11.5px] text-[var(--chat-muted)]">Konsultan</span>
                     </div>
                     {m.content ? (
                       <div
@@ -640,7 +654,7 @@ export default function DiscoveryPage() {
                         type="button"
                         onClick={() => void send(s)}
                         disabled={loading}
-                        className={`rounded-lg border border-[var(--chat-line)] px-3 py-1.5 text-[13px] text-[var(--chat-muted)] transition-colors hover:border-white/20 hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)] disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
+                        className={`rounded-full border border-[var(--chat-line)] bg-[var(--chat-bg)] px-3.5 py-1.5 text-left text-[12.5px] leading-[1.4] text-[var(--chat-secondary)] transition-colors hover:border-[var(--chat-accent)]/40 hover:text-[var(--chat-text)] disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
                       >
                         {s}
                       </button>
@@ -768,7 +782,7 @@ export default function DiscoveryPage() {
                   {error}
                 </p>
               )}
-              <div className="flex items-end gap-2 rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-2 transition-colors focus-within:border-[var(--chat-accent)]/45 focus-within:ring-2 focus-within:ring-[var(--chat-accent)]/15">
+              <div className="flex items-end gap-2 rounded-2xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-2 transition-colors focus-within:border-[var(--chat-accent)]/40 focus-within:bg-[var(--chat-raised)]/40">
                 <textarea
                   ref={textareaRef}
                   value={input}

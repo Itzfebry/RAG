@@ -222,16 +222,24 @@
   margin: 0;
 }
 .prose-itz :where(blockquote) {
-  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  border-left: 2px solid rgba(217, 164, 65, 0.5);
   padding-left: 1.1em;
-  color: rgb(161 161 170);
+  color: rgb(178 184 197);
   font-style: normal;
   margin: 1em 0;
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(217, 164, 65, 0.045);
   border-radius: 0 10px 10px 0;
   padding-top: 0.6em;
   padding-bottom: 0.6em;
   padding-right: 0.9em;
+}
+.prose-itz :where(:not(pre) > code) {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 5px;
+  padding: 1px 5px;
+  font-size: 0.88em;
+  color: rgb(240 220 180);
 }
 .prose-itz :where(pre) {
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -318,6 +326,9 @@
 }
 .prose-itz :where(tr:last-child td) {
   border-bottom: 0;
+}
+.prose-itz :where(tbody tr:hover td) {
+  background: rgba(255, 255, 255, 0.02);
 }
 
 /* Caret berkedip di ekor jawaban yang sedang streaming. */
