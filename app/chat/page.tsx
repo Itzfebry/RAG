@@ -4,11 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUp,
+  Check,
   ChevronDown,
   Compass,
+  Copy,
   FileText,
   Loader2,
   RotateCcw,
+  Square,
   X,
 } from "lucide-react";
 import Markdown from "@/components/chat/markdown";
@@ -109,6 +112,7 @@ export default function DiscoveryPage() {
   const [starterOrder, setStarterOrder] = useState<number[]>(() => STARTERS.map((_, i) => i));
   const [starterPaused, setStarterPaused] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -191,8 +195,7 @@ export default function DiscoveryPage() {
   useEffect(() => {
     const el = document.scrollingElement;
     if (!el) return;
-    const onScroll = () =>
-      setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 120);
+    const onScroll = () => setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 120);
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
@@ -200,8 +203,13 @@ export default function DiscoveryPage() {
   useEffect(() => {
     if (!atBottom) return;
     const el = document.scrollingElement;
-    el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [messages, atBottom]);
+    if (!el) return;
+    // rAF: hindari memanggil smooth-scroll tiap token (jank saat streaming).
+    const raf = requestAnimationFrame(() =>
+      el.scrollTo({ top: el.scrollHeight, behavior: loading ? "auto" : "smooth" }),
+    );
+    return () => cancelAnimationFrame(raf);
+  }, [messages, atBottom, loading]);
 
   const scrollToBottom = () => {
     const el = document.scrollingElement;
@@ -251,6 +259,15 @@ export default function DiscoveryPage() {
     return [] as string[];
   }, [messages]);
 
+  /* Balasan yang sedang ditulis: untuk caret streaming + menyembunyikan aksi. */
+  const streamingId = useMemo(() => {
+    if (!loading) return null;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === "assistant") return messages[i].id;
+    }
+    return null;
+  }, [messages, loading]);
+
   /* Ekstraksi konteks bisnis: satu panggilan model, dipanggil berkala. */
   const extractContext = useCallback(async () => {
     if (!sessionId) return;
@@ -288,7 +305,7 @@ export default function DiscoveryPage() {
 
   /* ── Kirim pesan (SSE) ─────────────────────────────────────────────── */
 
-  const send = async (raw?: string) => {
+  const send = async (raw?: string, baseOverride?: Message[]) => {
     const text = (raw ?? input).trim();
     if (!text || loading) return;
     if (outOfTurns) {
@@ -309,7 +326,7 @@ export default function DiscoveryPage() {
       statusKey: "REQUEST_RECEIVED",
       statusTrace: ["REQUEST_RECEIVED"],
     };
-    const base = [...messages, userMsg];
+    const base = [...(baseOverride ?? messages), userMsg];
     setMessages([...base, assistantMsg]);
     setLoading(true);
 
@@ -340,7 +357,8 @@ export default function DiscoveryPage() {
         signal: controller.signal,
         body: JSON.stringify({
           message: text,
-          history: [...messages]
+          history: base
+            .slice(0, -1)
             .slice(-MAX_HISTORY_MESSAGES)
             .map((m) => ({ role: m.role, content: m.content })),
           mode: "discovery",
@@ -433,6 +451,30 @@ export default function DiscoveryPage() {
       setSessionId(newId());
     }
   };
+
+  /* ── Aksi balasan ──────────────────────────────────────────────────── */
+
+  const copyMessage = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      window.setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1500);
+    } catch {
+      setError("Gagal menyalin. Salin manual dari balasan.");
+    }
+  };
+
+  /* Ulangi jawaban terakhir: buang balasan asisten, kirim ulang pertanyaan
+     terakhir tanpa menggandakan balon user. */
+  const regenerate = () => {
+    if (loading) return;
+    let i = messages.length - 1;
+    while (i >= 0 && messages[i].role !== "user") i--;
+    if (i < 0) return;
+    void send(messages[i].content, messages.slice(0, i));
+  };
+
+  const stop = () => abortRef.current?.abort();
 
   /* ── Render ────────────────────────────────────────────────────────── */
 
@@ -528,7 +570,11 @@ export default function DiscoveryPage() {
                     </div>
                   </div>
                 ) : (
-                  <div key={m.id} className="max-w-[72ch]">
+                  <div
+                    key={m.id}
+                    className="group/msg max-w-[72ch]"
+                    aria-busy={m.id === streamingId}
+                  >
                     <div className="mb-1.5 flex items-baseline gap-2">
                       <span className="text-[12px] font-medium text-[var(--chat-secondary)]">
                         ITZ
@@ -536,19 +582,50 @@ export default function DiscoveryPage() {
                       <span className="text-[12px] text-[var(--chat-muted)]">Konsultan</span>
                     </div>
                     {m.content ? (
-                      <div className="prose-itz text-[15px] leading-[1.7] text-[var(--chat-secondary)]">
+                      <div
+                        className="prose-itz text-[15px] leading-[1.7] text-[var(--chat-secondary)]"
+                        data-streaming={m.id === streamingId ? "true" : undefined}
+                      >
                         <Markdown>{m.content}</Markdown>
                       </div>
                     ) : carriedSuggestions.length === 0 ? (
                       <ITZStreaming trace={m.statusTrace} />
                     ) : null}
+                    {m.content && m.id !== streamingId && (
+                      <div className="mt-2 flex items-center gap-1 transition-opacity focus-within:opacity-100 sm:opacity-0 sm:group-hover/msg:opacity-100">
+                        <button
+                          type="button"
+                          onClick={() => void copyMessage(m.id, m.content)}
+                          className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-[var(--chat-muted)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)] ${FOCUS}`}
+                        >
+                          {copiedId === m.id ? (
+                            <Check className="size-3.5" />
+                          ) : (
+                            <Copy className="size-3.5" />
+                          )}
+                          {copiedId === m.id ? "Tersalin" : "Salin"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={regenerate}
+                          disabled={loading}
+                          className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-[var(--chat-muted)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)] disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS}`}
+                        >
+                          <RotateCcw className="size-3.5" />
+                          Ulangi
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ),
               )}
+              <div role="status" aria-live="polite" className="sr-only">
+                {loading ? "ITZ AI sedang menyusun jawaban." : ""}
+              </div>
               {carriedSuggestions.length > 0 && (
                 <div className="max-w-[72ch]">
                   <p className="mb-1.5 text-[11.5px] text-[var(--chat-muted)]">
-                    Lanjutkan dengan
+                    {loading ? "Menunggu jawaban ITZ AI…" : "Lanjutkan dengan"}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {carriedSuggestions.slice(0, 3).map((s) => (
@@ -695,19 +772,26 @@ export default function DiscoveryPage() {
                   disabled={outOfTurns}
                   className="max-h-[160px] min-h-[40px] flex-1 resize-none bg-transparent px-2.5 py-2 text-[15px] leading-[1.55] text-[var(--chat-text)] placeholder:text-[var(--chat-muted)] focus:outline-none disabled:cursor-not-allowed"
                 />
-                <button
-                  type="button"
-                  onClick={() => void send()}
-                  disabled={loading || !input.trim() || outOfTurns}
-                  aria-label="Kirim"
-                  className={`inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[#eef0f5] text-[#0b0d12] transition-colors hover:bg-white disabled:opacity-40 ${FOCUS}`}
-                >
-                  {loading ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
+                {loading ? (
+                  <button
+                    type="button"
+                    onClick={stop}
+                    aria-label="Hentikan jawaban"
+                    className={`inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--chat-line)] bg-[var(--chat-raised)] text-[var(--chat-text)] transition-colors hover:bg-[var(--chat-card)] ${FOCUS}`}
+                  >
+                    <Square className="size-3.5 fill-current" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void send()}
+                    disabled={!input.trim() || outOfTurns}
+                    aria-label="Kirim"
+                    className={`inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[#eef0f5] text-[#0b0d12] transition-colors hover:bg-white disabled:opacity-40 ${FOCUS}`}
+                  >
                     <ArrowUp className="size-4" />
-                  )}
-                </button>
+                  </button>
+                )}
               </div>
               <p className="mt-2 text-center text-[11.5px] text-[var(--chat-muted)]">
                 Jawaban bisa keliru. Estimasi bersifat kasar, bukan penawaran resmi.
