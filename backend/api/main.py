@@ -14,9 +14,6 @@ try:
     from backend.api.discovery import admin_router as admin_discovery_router
     from backend.api.discovery import router as discovery_router
     from backend.api.documents import router as documents_router
-    from backend.api.pricing import admin_router as admin_pricing_router
-    from backend.api.pricing import payment_router
-    from backend.api.pricing import router as pricing_router
     from backend.api.users import admin_router as admin_users_router
     from backend.api.users import router as user_router
     from backend.config.config import settings
@@ -33,9 +30,6 @@ except ImportError:
     from api.discovery import admin_router as admin_discovery_router  # type: ignore
     from api.discovery import router as discovery_router  # type: ignore
     from api.documents import router as documents_router
-    from api.pricing import admin_router as admin_pricing_router
-    from api.pricing import payment_router
-    from api.pricing import router as pricing_router  # type: ignore
     from api.users import admin_router as admin_users_router
     from api.users import router as user_router  # type: ignore
     from backend.core.logging_config import configure_logging, get_logger  # type: ignore
@@ -69,15 +63,6 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(BodySizeLimitMiddleware)
 
 
-_FIELD_LABELS = {
-    "plans": "daftar paket",
-    "payment_qris": "gambar/isi QRIS",
-    "payment_instructions": "instruksi pembayaran",
-    "contact": "kontak admin",
-    "order_note": "catatan halaman harga",
-}
-
-
 def _friendly_validation_error(exc: RequestValidationError) -> str:
     """Rangkum error validasi jadi pesan yang menyebut field + alasan, tanpa
     membocorkan struktur schema Pydantic (loc/type/ctx/input) ke client."""
@@ -88,7 +73,7 @@ def _friendly_validation_error(exc: RequestValidationError) -> str:
     for e in errs[:4]:
         loc = e.get("loc") or []
         field = next((str(x) for x in reversed(loc) if isinstance(x, str) and x not in ("body", "query", "path")), "")
-        label = _FIELD_LABELS.get(field, field or "data")
+        label = field or "data"
         typ = e.get("type", "")
         ctx = e.get("ctx") or {}
         if typ == "string_too_long":
@@ -139,9 +124,6 @@ app.include_router(user_router)
 app.include_router(documents_router)
 app.include_router(admin_router)
 app.include_router(admin_users_router)
-app.include_router(pricing_router)
-app.include_router(admin_pricing_router)
-app.include_router(payment_router)
 app.include_router(auth_router)
 
 

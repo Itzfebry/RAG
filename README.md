@@ -299,9 +299,8 @@ Add knowledge entries at `/admin` → **Knowledge**; each save chunks and indexe
 The RAG loop is wrapped in a complete product surface:
 
 - **Streaming chat** over SSE with markdown, syntax highlighting, reasoning-trace cleanup, and a centralized slash-command registry (`/explain`, `/summarize`, `/purpose`, …).
-- **Admin control room**: 11 tabs covering identity, personal context, knowledge, personality, communication, instructions, model routing, response styles, pricing, and users; includes live model-catalog browsing and connection tests.
-- **Accounts & quotas**: email OTP and Google OAuth, bcrypt credentials, HTTPOnly-cookie JWTs, daily quota windows in WIB, per-IP trials, and per-user unlimited flags.
-- **Billing**: Duitku POP (QRIS, virtual accounts, e-wallets) with HMAC-SHA256 callback validation; successful payment updates quota automatically.
+- **Admin control room**: focused tabs covering identity, knowledge, model routing, prospects, and users; includes live model-catalog browsing and connection tests.
+- **Accounts & quotas**: email OTP and Google OAuth, bcrypt credentials, HTTPOnly-cookie JWTs, cumulative free quota, per-IP trials, and per-user unlimited flags.
 - **Analytics**: token consumption per model, quota usage, and an audit trail surfaced through Recharts dashboards.
 - **Hardening**: security headers, request-body limits, rate limiting, constant-time signature checks, server-only secrets.
 

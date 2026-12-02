@@ -25,18 +25,12 @@ CATEGORIES = [
         "name": "Branding ITZ AI",
         "description": "Identitas, tujuan, owner, dan kemampuan ITZ AI",
     },
-    {
-        "slug": "pricing_subscription",
-        "name": "Harga & Langganan",
-        "description": "Paket prompt, harga, dan cara berlangganan",
-    },
 ]
 
 # Fakta yang dipakai HANYA dari brief owner:
 #   - ITZ AI = chat AI asisten, bantu prompting skala kecil & kebutuhan harian,
 #     fokus knowledge sederhana, ingin dikenalkan ke publik lewat langganan.
 #   - Owner/builder: Febry (Mochammad Ginata Febryansyah).
-#   - Paket: 100 prompt Rp30.000 | 200 prompt Rp50.000 | 1000 prompt Rp500.000.
 # Jangan menambah fakta (metode bayar, masa aktif, fitur) yang belum dikonfirmasi.
 ENTRIES = [
     # ── Branding ──
@@ -93,72 +87,6 @@ ENTRIES = [
         "pengetahuan umum model AI. ITZ AI bukan pengganti tenaga ahli untuk urusan "
         "medis, hukum, atau keuangan serius.",
         ["batasan", "limitasi"],
-    ),
-    # ── Harga & langganan ──
-    (
-        "pricing_subscription",
-        "Daftar harga paket ITZ AI",
-        "ITZ AI menyediakan tiga paket langganan prompt: Paket 100 Prompt seharga "
-        "Rp30.000, Paket 200 Prompt seharga Rp50.000, dan Paket 1000 Prompt seharga "
-        "Rp500.000. Pilih paket sesuai kebutuhan; kuota langsung dipakai di akun setelah "
-        "pemesanan aktif.",
-        ["harga", "paket", "biaya"],
-    ),
-    (
-        "pricing_subscription",
-        "Paket 100 Prompt",
-        "Paket 100 Prompt adalah paket entry ITZ AI seharga Rp30.000, berisi 100 "
-        "pertanyaan yang bisa dijawab AI (setara Rp300 per prompt). Cocok untuk mencoba "
-        "ITZ AI atau kebutuhan ringan harian seperti menulis pesan dan brainstorming "
-        "singkat.",
-        ["paket 100", "30000", "entry"],
-    ),
-    (
-        "pricing_subscription",
-        "Paket 200 Prompt",
-        "Paket 200 Prompt ITZ AI seharga Rp50.000, berisi 200 pertanyaan (setara Rp250 "
-        "per prompt, lebih hemat dari Paket 100). Cocok untuk pemakaian rutin: tugas "
-        "kuliah, kerja kantor ringan, dan ide konten.",
-        ["paket 200", "50000", "hemat"],
-    ),
-    (
-        "pricing_subscription",
-        "Paket 1000 Prompt",
-        "Paket 1000 Prompt ITZ AI seharga Rp500.000 berisi 1000 pertanyaan untuk "
-        "pemakaian intensif. Ditujukan untuk pengguna yang chat setiap hari dengan volume "
-        "besar, misalnya usaha kecil yang rutin butuh draft pesan, caption, dan jawaban "
-        "cepat.",
-        ["paket 1000", "500000", "intensif"],
-    ),
-    (
-        "pricing_subscription",
-        "Cara berlangganan ITZ AI",
-        "Cara berlangganan ITZ AI: buka halaman /pricing, pilih paket yang diinginkan "
-        "(100, 200, atau 1000 prompt), klik Ambil paket untuk membuat order, lalu "
-        "bayar lewat halaman pembayaran yang terbuka (QRIS, VA, atau e-wallet) dengan "
-        "nominal persis. Kuota prompt otomatis ditambahkan ke akun begitu pembayaran "
-        "tercatat di sistem, tanpa konfirmasi manual. Jika pembayaran bermasalah, "
-        "kirim bukti bayar ke admin ITZ AI untuk dibantu.",
-        ["cara beli", "daftar", "order", "admin", "qris", "harga", "otomatis"],
-    ),
-    (
-        "pricing_subscription",
-        "Cara pakai kuota prompt",
-        "Satu prompt ITZ AI sama dengan satu pertanyaan yang dikirim pengguna dan dijawab "
-        "AI. Kuota berkurang satu per satu setiap kali mengirim pesan. Sisa kuota bisa "
-        "dilihat di menu info (ikon i) pada halaman chat. Tambahan kuota bisa dibeli "
-        "kapan saja lewat paket langganan.",
-        ["kuota", "sisa prompt", "ikon info"],
-    ),
-    (
-        "pricing_subscription",
-        "Pembayaran QRIS ITZ AI",
-        "Pembayaran paket ITZ AI bisa lewat QRIS, VA, atau e-wallet. Setelah membuat "
-        "order di halaman /pricing, bayar dengan nominal yang sama persis lewat "
-        "halaman pembayaran. Kuota aktif otomatis begitu pembayaran tercatat di "
-        "sistem, tanpa perlu konfirmasi manual. Jika pembayaran gagal tercatat atau "
-        "ada gangguan, kirim bukti bayar ke admin untuk dibantu.",
-        ["qris", "pembayaran", "transfer", "bayar"],
     ),
 ]
 

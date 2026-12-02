@@ -48,11 +48,11 @@ _PDF_MAGIC = b"%PDF-"
 
 
 def _require_doc_access(user: dict[str, Any]) -> None:
-    """403 bila user tidak berhak memakai fitur dokumen (doc_upload per paket)."""
+    """403 bila user tidak berhak memakai fitur dokumen (butuh grant admin)."""
     if not DatabaseService.can_use_document_feature(user):
         raise HTTPException(
             status_code=403,
-            detail="Fitur dokumen khusus paket dengan akses upload dokumen. Berlangganan di halaman pricing.",
+            detail="Fitur dokumen khusus user dengan akses dari admin.",
         )
 
 

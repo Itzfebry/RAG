@@ -37,49 +37,6 @@ def test_parse_sse_event_dispatches_on_top_level_keys():
     assert _parse_sse_event("chunk tanpa prefix") is None
 
 
-# ---------------------------------------- set_order_status_paid conditional
-
-
-class _PendingSupa:
-    """Fake Supabase: transisi pending->paid hanya menang sekali."""
-
-    def __init__(self):
-        self.pending = True
-        self.filters: list[tuple[str, str]] = []
-
-    def table(self, _t):
-        return self
-
-    def update(self, _p):
-        return self
-
-    def eq(self, col, val):
-        self.filters.append((col, val))
-        return self
-
-    def execute(self):
-        if self.pending:
-            self.pending = False
-            return type("R", (), {"data": [{"id": "o1", "status": "paid"}]})()
-        return type("R", (), {"data": []})()
-
-
-def test_set_order_status_paid_true_once_then_false(monkeypatch):
-    from backend.database.db import DatabaseService
-
-    fake = _PendingSupa()
-    monkeypatch.setattr("backend.database.db.supabase_client", fake)
-    monkeypatch.setattr(
-        "backend.database.db._read_local_json", lambda *a, **k: __import__("pytest").fail("fallback tak boleh jalan")
-    )
-
-    assert DatabaseService.set_order_status_paid("o1", confirmed_by="duitku") is True
-    # Transisi kedua (race/callback ganda) tidak menang
-    assert DatabaseService.set_order_status_paid("o1", confirmed_by="duitku") is False
-    # Guard harus mensyaratkan masih pending
-    assert ("status", "pending") in fake.filters
-
-
 # -------------------------------------------- trial consume berbasis RPC atomik
 
 

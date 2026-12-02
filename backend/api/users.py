@@ -837,7 +837,6 @@ def admin_bootstrap(request: Request, admin: str = Depends(get_current_admin)):
             "communication": get_config("communication_settings", admin),
             "system": get_config("system_instructions", admin),
             "response_styles": get_config("response_styles", admin),
-            "pricing": DatabaseService.get_pricing(),
         },
         "categories": get_knowledge_categories(admin),
         "entries": get_knowledge_entries(None, admin=admin),
@@ -848,10 +847,9 @@ def admin_bootstrap(request: Request, admin: str = Depends(get_current_admin)):
 
 
 class UserQuotaGrantRequest(BaseModel):
-    """Grant kuota manual dari panel admin (angka ditentukan admin + paket)."""
+    """Grant kuota manual dari panel admin (angka + label opsional)."""
 
-    prompts: int = Field(ge=1, le=100000, description="Kuota harian yang diberikan")
-    plan_id: str | None = Field(default=None, max_length=64, description="Paket acuan (opsional)")
+    prompts: int = Field(ge=1, le=100000, description="Kuota yang diberikan")
     label: str | None = Field(default=None, max_length=64, description="Label tampilan (opsional)")
     days: int = Field(default=0, ge=0, le=3650, description="0 = tanpa batas waktu")
 
@@ -981,10 +979,10 @@ def admin_grant_user_quota(
     request: Request,
     admin: str = Depends(get_current_admin),
 ):
-    """Beri/ubah kuota manual user: angka ditentukan admin + paket acuan opsional.
+    """Beri/ubah kuota manual user: angka ditentukan admin + label opsional.
 
-    Grant manual menang atas paket paid dan kuota default global, tapi tetap
-    kalah dari flag Unlimited. `days` menentukan masa aktif (0 = tanpa batas).
+    Grant manual menang atas kuota default global, tapi tetap kalah dari flag
+    Unlimited. `days` menentukan masa aktif (0 = tanpa batas).
     """
     ip = get_client_ip(request)
     enforce_rate_limit(f"admin:users_quota:{ip}", 30, 60)
@@ -993,11 +991,6 @@ def admin_grant_user_quota(
         raise HTTPException(status_code=404, detail="User not found")
 
     plan_label = (payload.label or "").strip() or None
-    if payload.plan_id:
-        plan = DatabaseService.find_plan(str(payload.plan_id))
-        if not plan:
-            raise HTTPException(status_code=400, detail=f"Paket tidak ditemukan: {payload.plan_id}")
-        plan_label = plan_label or f"{plan.get('label') or plan.get('id')} (manual)"
 
     expires_at: str | None = None
     if int(payload.days) > 0:

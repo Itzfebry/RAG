@@ -1,6 +1,6 @@
-"""Regresi: panel admin harus memperlihatkan kuota HARIAN per user
-(paket, batas, terpakai, sisa) — bukan kolom legacy `max_prompts` yang sudah
-tidak dipakai backend.
+"""Regresi: panel admin harus memperlihatkan kuota per user
+(default kumulatif / grant manual / unlimited) — bukan kolom legacy
+`max_prompts` yang sudah tidak dipakai backend.
 
 Jalankan:
   python -m pytest backend/tests/test_admin_quota_visibility.py -q
@@ -17,8 +17,6 @@ if ROOT not in sys.path:
 
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-that-is-long-enough-32chars")
 os.environ.setdefault("ADMIN_PASSWORD_HASH", "$2b$12$abcdefghijklmnopqrstuuS4pU0CxAAKx4tVhKq8yjLaQG9m7kyK6")
-
-PLAN = {"id": "100", "label": "Paket 100 Prompt", "prompts": 100, "amount": 30000, "popular": False}
 
 
 @pytest.fixture
@@ -37,13 +35,17 @@ def _user(db, username, **extra):
     return db.create_user(data)
 
 
-def test_no_paid_order_uses_global_default_total_quota(db):
-    db.update_pricing({"plans": [PLAN], "default_daily_prompts": 7})
+def _set_default(db, n):
+    db.update_app_settings({"default_daily_prompts": n})
+
+
+def test_default_quota_is_global_total(db):
+    _set_default(db, 7)
     u = _user(db, "budi")
 
     st = db.status_map([u])[str(u["id"])]
 
-    # Non-subscriber: kuota gratis kumulatif, tanpa reset harian.
+    # Tanpa grant: kuota gratis kumulatif, tanpa reset harian.
     assert st["mode"] == "total"
     assert st["period"] == "total"
     assert st["daily_limit"] == 7
@@ -53,21 +55,8 @@ def test_no_paid_order_uses_global_default_total_quota(db):
     assert st["next_reset_wib"] is None
 
 
-def test_paid_order_sets_daily_limit_from_plan(db):
-    db.update_pricing({"plans": [PLAN], "default_daily_prompts": 7})
-    u = _user(db, "budi")
-    order = db.create_order(str(u["id"]), PLAN)
-    db.set_order_status_paid(str(order["id"]), confirmed_by="admin")
-
-    st = db.status_map([u])[str(u["id"])]
-
-    assert st["mode"] == "daily"
-    assert st["daily_limit"] == 100
-    assert st["plan_label"] == "Paket 100 Prompt"
-
-
 def test_status_map_reflects_usage_and_remaining(db):
-    db.update_pricing({"plans": [PLAN], "default_daily_prompts": 5})
+    _set_default(db, 5)
     u = _user(db, "budi")
 
     from backend.database.quota_repo import TOTAL_USAGE_KEY
@@ -81,8 +70,8 @@ def test_status_map_reflects_usage_and_remaining(db):
     assert st["remaining"] == 2
 
 
-def test_unlimited_flag_wins_over_daily_plan(db):
-    db.update_pricing({"plans": [PLAN], "default_daily_prompts": 5})
+def test_unlimited_flag_wins_over_default(db):
+    _set_default(db, 5)
     u = _user(db, "budi", unlimited=True)
 
     st = db.status_map([u])[str(u["id"])]
@@ -94,7 +83,7 @@ def test_unlimited_flag_wins_over_daily_plan(db):
 
 def test_status_map_query_shape_matches_admin_list(db):
     """Field yang dibaca UsersTab harus ada di map ini."""
-    db.update_pricing({"plans": [PLAN], "default_daily_prompts": 20})
+    _set_default(db, 20)
     users = [_user(db, "budi"), _user(db, "siti")]
     m = db.status_map(users)
 
@@ -104,8 +93,8 @@ def test_status_map_query_shape_matches_admin_list(db):
 
 
 def test_admin_list_users_payload_includes_quota(db, monkeypatch):
-    """Endpoint /admin/users: setiap user membawa kuota harian nyata."""
-    db.update_pricing({"plans": [PLAN], "default_daily_prompts": 12})
+    """Endpoint /admin/users: setiap user membawa kuota nyata."""
+    _set_default(db, 12)
     _user(db, "budi")
     u2 = _user(db, "siti", unlimited=True)
 
@@ -127,7 +116,7 @@ def test_admin_list_users_payload_includes_quota(db, monkeypatch):
 
 def test_free_quota_accumulates_without_daily_reset(db):
     """Non-subscriber: pemakaian tersimpan di kunci `free-total`, bukan tanggal."""
-    db.update_pricing({"plans": [PLAN], "default_daily_prompts": 10})
+    _set_default(db, 10)
     u = _user(db, "budi")
 
     from backend.database.quota_repo import TOTAL_USAGE_KEY
@@ -141,25 +130,14 @@ def test_free_quota_accumulates_without_daily_reset(db):
 
 
 def test_doc_access_default_denied(db):
-    db.update_pricing({"plans": [PLAN], "default_daily_prompts": 10})
+    _set_default(db, 10)
     u = _user(db, "budi")
     assert db.can_use_document_feature(u) is False
     assert db.status_map([u])[str(u["id"])]["doc_access"] is False
 
 
-def test_doc_access_plan_requires_doc_upload_flag(db):
-    db.update_pricing({"plans": [PLAN], "default_daily_prompts": 10})
-    u = _user(db, "budi")
-    order = db.create_order(str(u["id"]), PLAN)
-    db.set_order_status_paid(str(order["id"]), confirmed_by="admin")
-    assert db.can_use_document_feature(db.get_user_by_id(str(u["id"]))) is False
-
-    db.update_pricing({"plans": [{**PLAN, "doc_upload": True}], "default_daily_prompts": 10})
-    assert db.can_use_document_feature(db.get_user_by_id(str(u["id"]))) is True
-
-
 def test_doc_access_manual_and_unlimited_allowed(db):
-    db.update_pricing({"plans": [PLAN], "default_daily_prompts": 10})
+    _set_default(db, 10)
     manual = _user(db, "siti")
     db.update_user(str(manual["id"]), {"manual_daily_limit": 5, "manual_plan_label": "Manual"})
     assert db.can_use_document_feature(db.get_user_by_id(str(manual["id"]))) is True

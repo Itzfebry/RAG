@@ -8,7 +8,8 @@
 import React from "react";
 import type { TooltipContentProps } from "recharts";
 
-export const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6"];
+/* Satu aksen hangat + tangga grafit netral (menghindari pelangi). */
+export const COLORS = ["#d4a24e", "#a3a3ab", "#7c7c84", "#5b5b63", "#3f3f46"];
 
 /* ---- format angka + tooltip chart (rapi, monospace, monokrom) ---- */
 export const fmtNum = (n: number | string | readonly (number | string)[] | null | undefined) =>

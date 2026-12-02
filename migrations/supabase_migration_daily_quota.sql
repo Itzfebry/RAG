@@ -2,7 +2,7 @@
 -- Migration: Kuota prompt harian (periode berbasis Asia/Jakarta)
 --
 -- Prinsip:
--- - TIDAK mengubah pricing_config, orders, maupun app_users (data lama aman).
+-- - TIDAK mengubah app_users (data lama aman).
 -- - Pemakaian harian dicatat pada tabel baru `user_daily_quota` per
 --   (user_id, quota_day). Row lama dibiarkan tetap ada sebagai catatan
 --   penggunaan; pergantian hari cukup pindah kunci, tanpa update massal.

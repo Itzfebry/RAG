@@ -13,7 +13,6 @@ import {
   Download,
   FileJson,
   X,
-  Coins,
   BarChart3,
   Inbox,
   Fingerprint,
@@ -32,7 +31,6 @@ const motion = m;
 import { cardBase } from "./adminStyles";
 import { IdentityTab } from "./tabs/IdentityTab";
 import { KnowledgeTab } from "./tabs/KnowledgeTab";
-import { PricingTab } from "./tabs/PricingTab";
 import { ProspectsTab } from "./tabs/ProspectsTab";
 import { SectionHeader } from "./SectionHeader";
 import { FieldInfo } from "./FieldInfo";
@@ -137,8 +135,6 @@ export default function AdminPanel({ initialTab = "dashboard" as TabType }) {
     setSaveSuccess,
     identityData,
     setIdentityData,
-    pricingData,
-    setPricingData,
     modelConfig,
     setModelConfig,
     availableModels,
@@ -160,7 +156,6 @@ export default function AdminPanel({ initialTab = "dashboard" as TabType }) {
     refreshAvailableModels,
     handleSaveModelConfig,
     handleSaveConfig,
-    handleSavePricing,
     handleLogout,
     showJsonModal,
     setShowJsonModal,
@@ -388,10 +383,7 @@ export default function AdminPanel({ initialTab = "dashboard" as TabType }) {
               },
               {
                 group: "Pengguna",
-                items: [
-                  { id: "users", label: "Users", icon: User },
-                  { id: "pricing", label: "Harga & Paket (arsip)", icon: Coins },
-                ],
+                items: [{ id: "users", label: "Users", icon: User }],
               },
               {
                 group: "Akuisisi",
@@ -455,7 +447,7 @@ export default function AdminPanel({ initialTab = "dashboard" as TabType }) {
                   <div className="flex items-center justify-between text-zinc-400">
                     <span className="flex items-center gap-2">
                       <span
-                        className={`h-1.5 w-1.5 rounded-full ${backendOk ? "bg-emerald-400 animate-pulse" : healthError ? "bg-red-400" : "bg-zinc-600"}`}
+                        className={`h-1.5 w-1.5 rounded-full ${backendOk ? "bg-emerald-400" : healthError ? "bg-red-400" : "bg-zinc-600"}`}
                         aria-hidden
                       />
                       Backend
@@ -559,7 +551,6 @@ export default function AdminPanel({ initialTab = "dashboard" as TabType }) {
               syncingUsers={syncingUsers}
               appSettings={appSettings}
               setAppSettings={setAppSettings}
-              plans={pricingData.plans}
               onSaveSettings={handleSaveSettings}
               onSyncLocalUsers={handleSyncLocalUsers}
               userModalOpen={userModalOpen}
@@ -584,7 +575,6 @@ export default function AdminPanel({ initialTab = "dashboard" as TabType }) {
           {activeTab !== "models" &&
             activeTab !== "dashboard" &&
             activeTab !== "users" &&
-            activeTab !== "pricing" &&
             activeTab !== "prospects" && (
               <Card className={cardBase}>
                 <CardContent className="flex flex-wrap items-center gap-2 p-5">
@@ -646,17 +636,6 @@ export default function AdminPanel({ initialTab = "dashboard" as TabType }) {
               showCatalogKey={showCatalogKey}
               setShowCatalogKey={setShowCatalogKey}
               refreshAvailableModels={refreshAvailableModels}
-            />
-          )}
-
-          {/* PRICING (Harga & Paket) */}
-          {activeTab === "pricing" && (
-            <PricingTab
-              pricing={pricingData}
-              onChange={setPricingData}
-              onSave={handleSavePricing}
-              saving={saving}
-              pushToast={pushToast}
             />
           )}
 

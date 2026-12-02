@@ -6,7 +6,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
-MAX_BODY_BYTES = 1_000_000  # 1 MB (QRIS data URL di /api/admin/pricing dibatasi 600k char)
+MAX_BODY_BYTES = 1_000_000  # 1 MB
 # Ekstraksi dokumen command /doc: 2 MB/file + overhead multipart. Hanya path
 # ini yang dilonggarkan; endpoint lain tetap 1 MB.
 MAX_UPLOAD_BYTES = 3_000_000

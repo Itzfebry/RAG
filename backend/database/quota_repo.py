@@ -1,12 +1,9 @@
 """Kuota prompt harian (periode berbasis Asia/Jakarta).
 
 Sumber nilai kuota:
-- Paket aktif pengguna = order dengan status "paid" TERBARU yang plan_id-nya
-  masih dikenali di `pricing_config.plans` (data milik admin panel).
-- Batas harian = field `prompts` pada paket tersebut, dibaca dari database
-  setiap kali digunakan. Perubahan di panel admin langsung berlaku.
-- Mode harian-only: pengguna TANPA order paid dianggap tanpa batas
-  (`remaining: None`).
+- Grant manual admin (kolom app_users) menang atas kuota default.
+- Tanpa grant: kuota gratis TOTAL (`default_daily_prompts` di app_settings).
+- Flag Unlimited per user menang atas semuanya.
  Kuota kumulatif lama (`max_prompts`/`prompts_used`) tidak lagi
  digunakan dalam gating — data legacy hanya disimpan untuk riwayat.
 
@@ -19,6 +16,15 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 WIB = ZoneInfo("Asia/Jakarta")
+
+
+def _parse_dt(value: Any) -> datetime | None:
+    """Parse ISO timestamp (mis. manual_expires_at). None bila tidak valid."""
+    try:
+        s = str(value or "").strip()
+        return datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
+    except Exception:
+        return None
 
 
 def _wib_day() -> str:
@@ -51,51 +57,16 @@ class QuotaMixin:
     def _daily_quota_file() -> str:
         return "user_daily_quota.json"
 
-    # ── Resolusi batas harian dari database ──
+    # ── Resolusi batas kuota dari database ──
     @staticmethod
-    def _plan_from_orders(
-        uid: str,
-        orders: list[dict[str, Any]],
-        plans: dict[str, dict[str, Any]] | None = None,
-        default_limit: int | None = None,
-    ) -> dict[str, Any] | None:
-        """Resolusi paket dari daftar order yang SUDAH diambil (dipakai versi bulk).
+    def _default_plan(default_limit: int | None = None) -> dict[str, Any] | None:
+        """Kuota gratis kumulatif (tanpa reset harian) untuk user tanpa grant.
 
-        Urutan sama dengan resolve_daily_plan: order paid terbaru yang plan-nya
-        masih dikenali menang; tanpa itu pakai kuota default global.
-        `plans` / `default_limit` boleh diisi versi bulk supaya pricing dibaca
-        sekali per request, bukan per user.
+        `default_limit` boleh diisi versi bulk supaya app_settings dibaca
+        sekali per request, bukan per user. 0 = unlimited (None).
         """
-        from backend.database.billing_repo import order_expiry
         from backend.database.db import DatabaseService
 
-        for o in orders:
-            if str(o.get("user_id") or "") != uid or str(o.get("status") or "") != "paid":
-                continue
-            plan_id = str(o.get("plan_id") or "")
-            plan = plans.get(plan_id) if plans is not None else DatabaseService.find_plan(plan_id)
-            if plan:
-                prompts = int(plan.get("prompts") or 0)
-                if prompts > 0:
-                    expired, expiry = order_expiry(o)
-                    days_left: int | None = None
-                    if expiry is not None:
-                        delta = expiry - (datetime.now(expiry.tzinfo) if expiry.tzinfo else datetime.now())
-                        days_left = max(
-                            0, int(delta.total_seconds() // 86400) + (1 if delta.total_seconds() % 86400 else 0)
-                        )
-                    return {
-                        "plan_id": str(plan.get("id")),
-                        "plan_label": str(plan.get("label") or plan.get("id")),
-                        "daily_limit": prompts,
-                        "expired": expired,
-                        "expires_at": expiry.isoformat() if expiry else None,
-                        "days_left": days_left if expiry is not None else None,
-                        "source": "plan",
-                        "period": "daily",
-                        "doc_upload": bool(plan.get("doc_upload")),
-                    }
-        # Tanpa order paid: pakai kuota gratis kumulatif (tanpa reset harian).
         limit_default = default_limit if default_limit is not None else DatabaseService._default_daily_limit()
         if limit_default > 0:
             return {
@@ -107,19 +78,16 @@ class QuotaMixin:
                 "days_left": None,
                 "source": "default",
                 "period": "total",
-                "doc_upload": False,
             }
         return None
 
     @staticmethod
     def _manual_grant_plan(user: dict[str, Any]) -> dict[str, Any] | None:
-        """Kuota manual yang diberikan admin (menang atas paket & default).
+        """Kuota manual yang diberikan admin (menang atas kuota default).
 
         Dibaca dari kolom app_users: `manual_daily_limit`, `manual_plan_label`,
         `manual_expires_at`. limit <= 0 / kosong = tidak ada grant.
         """
-        from backend.database.billing_repo import parse_dt
-
         try:
             limit = int((user or {}).get("manual_daily_limit") or 0)
         except (TypeError, ValueError):
@@ -127,7 +95,7 @@ class QuotaMixin:
         if limit <= 0:
             return None
         expires_raw = str((user or {}).get("manual_expires_at") or "").strip() or None
-        expiry = parse_dt(expires_raw) if expires_raw else None
+        expiry = _parse_dt(expires_raw) if expires_raw else None
         days_left: int | None = None
         expired = False
         if expiry is not None:
@@ -144,33 +112,26 @@ class QuotaMixin:
             "days_left": days_left,
             "source": "manual",
             "period": "daily",
-            "doc_upload": True,
         }
 
     @staticmethod
     def _plan_from_user(
         user: dict[str, Any],
-        orders: list[dict[str, Any]],
-        plans: dict[str, dict[str, Any]] | None = None,
         default_limit: int | None = None,
     ) -> dict[str, Any] | None:
-        """Resolusi plan untuk satu user row: manual grant > order paid > default."""
+        """Resolusi plan untuk satu user row: manual grant > kuota default."""
         grant = QuotaMixin._manual_grant_plan(user)
         if grant is not None:
             return grant
-        return QuotaMixin._plan_from_orders(str(user.get("id")), orders, plans=plans, default_limit=default_limit)
+        return QuotaMixin._default_plan(default_limit)
 
     @staticmethod
     def resolve_daily_plan(user_id: str) -> dict[str, Any] | None:
-        """Paket aktif user: grant manual admin > order paid terbaru > default global.
+        """Plan aktif user: grant manual admin > kuota gratis global.
 
-        Order paid terbaru yang menentukan; bila masa aktifnya (field `days`
-        order) sudah lewat, plan kembali dengan `expired: True` - kuota dianggap
-        habis (remaining 0) sampai user beli paket lagi. Order legacy tanpa
-        `days` tidak pernah expire. Return plan sintetis "Kuota Gratis" untuk
-        user tanpa paket paid bila kuota gratis global > 0; return None hanya
-        bila default global 0 (unlimited).
-        Batas selalu dibaca dari pricing_config saat ini - bukan snapshot.
+        Return plan sintetis "Kuota Gratis" bila kuota gratis global > 0;
+        return None bila default global 0 (unlimited). Batas selalu dibaca
+        dari app_settings saat ini, bukan snapshot.
         """
         from backend.database.db import DatabaseService
 
@@ -182,22 +143,19 @@ class QuotaMixin:
                 row = fetched
         except Exception:
             pass
-        orders = DatabaseService.list_orders(user_id=uid, limit=100)
-        return QuotaMixin._plan_from_user(row, orders)
+        return QuotaMixin._plan_from_user(row)
 
     @staticmethod
     def _default_daily_limit() -> int:
-        """Kuota gratis TOTAL untuk user TANPA paket paid (tanpa reset harian).
+        """Kuota gratis TOTAL untuk user tanpa grant (tanpa reset harian).
 
-        Dibaca live dari `pricing_config.default_daily_prompts` (admin panel).
-        Nama key dipertahankan demi kompatibilitas konfigurasi lama, tetapi
-        sekarang bermakna total kumulatif. Selalu minimal 1 - nilai 0 TIDAK
-        berarti unlimited (unlimited hanya via tombol Unlimited per user).
-        Key tidak ada (konfigurasi lama) dianggap 10.
+        Dibaca live dari `app_settings.default_daily_prompts`. Selalu minimal 1
+        - nilai 0 TIDAK berarti unlimited (unlimited hanya via tombol Unlimited
+        per user). Key tidak ada (konfigurasi lama) dianggap 10.
         """
         from backend.database.db import DatabaseService
 
-        val = DatabaseService.get_pricing().get("default_daily_prompts")
+        val = DatabaseService.get_app_settings().get("default_daily_prompts")
         if val is None:
             return 10
         try:
@@ -234,18 +192,12 @@ class QuotaMixin:
             # Tanpa batas (unlimited per user).
             return QuotaMixin._unlimited_status()
         limit = int(plan["daily_limit"])
-        source = str(plan.get("source") or "plan")
-        # "langganan" = kuota berasal dari paket paid atau grant manual admin,
-        # bukan dari Kuota Gratis.
-        subscribed = source in ("plan", "manual")
+        source = str(plan.get("source") or "default")
+        # "langganan" hanya dari grant manual admin, bukan dari Kuota Gratis.
+        subscribed = source == "manual"
         total_period = str(plan.get("period") or "") == "total"
-        # Akses dokumen: grant manual & unlimited boleh; paket hanya bila
-        # admin mencentang fitur upload dokumen pada paket tersebut.
-        doc_access = False
-        if source == "manual":
-            doc_access = True
-        elif source == "plan":
-            doc_access = bool(plan.get("doc_upload"))
+        # Akses dokumen: grant manual & unlimited boleh; kuota gratis tidak.
+        doc_access = source == "manual"
         if plan.get("expired"):
             # Masa aktif habis: kuota hari ini dianggap nol sampai beli paket lagi.
             return {
@@ -286,8 +238,7 @@ class QuotaMixin:
     def can_use_document_feature(user: dict[str, Any]) -> bool:
         """True bila user boleh memakai fitur lampiran dokumen.
 
-        Syarat: grant manual admin / unlimited, atau paket aktif yang
-        `doc_upload`-nya dicentang di panel harga.
+        Syarat: grant manual admin / unlimited. Kuota gratis tidak boleh.
         """
         from backend.database.db import DatabaseService
 
@@ -338,34 +289,21 @@ class QuotaMixin:
     def status_map(users: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         """Status kuota banyak user dengan query BULK (hindari N+1 di panel admin).
 
-        Order diambil sekali dengan kolom minimal (max 500 baris terbaru, tanpa
-        blob `proof`), pemakaian harian sekali per periode, dan tabel pricing
-        dibaca sekali untuk seluruh user. Kembalikan map id -> status.
+        Pemakaian diambil sekali per periode (harian & kumulatif). Batas default
+        dibaca SEKALI per request dari app_settings, bukan per user.
         """
-        from backend.database.billing_repo import ORDER_QUOTA_COLUMNS
         from backend.database.db import DatabaseService
 
         day = _wib_day()
-        try:
-            orders = DatabaseService.list_orders(limit=500, columns=ORDER_QUOTA_COLUMNS)
-        except Exception:
-            orders = []
-        # Pricing dibaca SEKALI per request (bukan per user / per order).
-        plans: dict[str, dict[str, Any]] = {}
+        # Batas default dibaca SEKALI per request (bukan per user).
         default_limit: int | None = None
         try:
-            pricing = DatabaseService.get_pricing()
-            for p in pricing.get("plans") or []:
-                if isinstance(p, dict) and p.get("id") is not None:
-                    plans[str(p.get("id"))] = p
-            raw_default = pricing.get("default_daily_prompts")
-            if raw_default is None or str(raw_default).strip() == "":
-                default_limit = 10
-            else:
-                try:
-                    default_limit = max(1, int(raw_default))
-                except (TypeError, ValueError):
-                    default_limit = 10
+            raw_default = DatabaseService.get_app_settings().get("default_daily_prompts")
+            default_limit = (
+                10
+                if raw_default is None or str(raw_default).strip() == ""
+                else max(1, int(raw_default))
+            )
         except Exception:
             default_limit = None
         # Dua peta pemakaian: harian (WIB) dan kumulatif gratis. Dipilih per user
@@ -380,7 +318,7 @@ class QuotaMixin:
                 continue
             plan = None
             try:
-                plan = QuotaMixin._plan_from_user(u, orders, plans=plans, default_limit=default_limit)
+                plan = QuotaMixin._plan_from_user(u, default_limit=default_limit)
             except Exception:
                 plan = None
             usage = usage_total if _is_total_period(plan) else usage_daily
@@ -498,12 +436,11 @@ class QuotaMixin:
             return False  # tombol Unlimited per user
         plan = None
         try:
-            orders = DatabaseService.list_orders(user_id=uid, limit=100)
-            plan = QuotaMixin._plan_from_user(user, orders)
+            plan = QuotaMixin._plan_from_user(user)
         except Exception:
             return True  # db error → jangan open-gate diam-diam
         if plan is None:
             return False  # unlimited
         if plan.get("expired"):
-            return True  # masa aktif paket habis
+            return True  # masa aktif grant habis
         return DatabaseService.get_daily_usage(uid, _period_key(plan)) >= int(plan["daily_limit"])

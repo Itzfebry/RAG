@@ -22,6 +22,7 @@ export type AppSettings = {
   rag_match_count_short: number;
   rag_match_count_long: number;
   rag_match_threshold: number | null;
+  default_daily_prompts: number;
   discovery_max_turns: number;
   discovery_ip_per_min: number;
   discovery_ip_per_day: number;
@@ -47,6 +48,7 @@ function parseAppSettings(s: AppSettingsRaw): AppSettings {
     rag_match_count_long: Number(s.rag_match_count_long ?? 8),
     rag_match_threshold:
       threshold === null || threshold === undefined || threshold === "" ? null : Number(threshold),
+    default_daily_prompts: num(s.default_daily_prompts, 10),
     discovery_max_turns: num(s.discovery_max_turns, 10),
     discovery_ip_per_min: num(s.discovery_ip_per_min, 12),
     discovery_ip_per_day: num(s.discovery_ip_per_day, 60),
@@ -65,6 +67,7 @@ export function useAdminUsers({ authExpired, pushToast }: AdminUsersDeps) {
     rag_match_count_short: 6,
     rag_match_count_long: 8,
     rag_match_threshold: null,
+    default_daily_prompts: 10,
     discovery_max_turns: 10,
     discovery_ip_per_min: 12,
     discovery_ip_per_day: 60,
@@ -85,7 +88,6 @@ export function useAdminUsers({ authExpired, pushToast }: AdminUsersDeps) {
   });
   // Form grant kuota manual (dipakai modal edit; tidak perlu effect prefill).
   const [grantForm, setGrantForm] = useState({
-    plan_id: "",
     prompts: "",
     days: "0",
     label: "",
@@ -170,7 +172,7 @@ export function useAdminUsers({ authExpired, pushToast }: AdminUsersDeps) {
         is_active: true,
         unlimited: false,
       });
-      setGrantForm({ plan_id: "", prompts: "", days: "0", label: "" });
+      setGrantForm({ prompts: "", days: "0", label: "" });
       loadUsersAndSettings();
     } catch (e) {
       if (e instanceof ApiError && e.status > 0 && authExpired(e.status)) return;
@@ -210,7 +212,7 @@ export function useAdminUsers({ authExpired, pushToast }: AdminUsersDeps) {
 
   const handleGrantQuota = async (
     id: string,
-    body: { prompts: number; plan_id?: string | null; days?: number; label?: string | null },
+    body: { prompts: number; days?: number; label?: string | null },
   ) => {
     if (savingUser) return;
     setSavingUser(true);
@@ -269,6 +271,7 @@ export function useAdminUsers({ authExpired, pushToast }: AdminUsersDeps) {
       ...body,
       rag_match_threshold:
         appSettings.rag_match_threshold === null ? null : Number(appSettings.rag_match_threshold),
+      default_daily_prompts: Number(appSettings.default_daily_prompts),
       discovery_max_turns: Number(appSettings.discovery_max_turns),
       discovery_ip_per_min: Number(appSettings.discovery_ip_per_min),
       discovery_ip_per_day: Number(appSettings.discovery_ip_per_day),

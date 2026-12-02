@@ -9,7 +9,6 @@ diekspos dari module ini supaya monkeypatch pada module berjalan seperti semula.
 # path-append untuk konteks eksekusi tidak biasa.
 try:
     from backend.database.analytics_repo import UsageMixin
-    from backend.database.billing_repo import BillingMixin
     from backend.database.cache import config_cache
     from backend.database.chat_repo import ChatMixin
     from backend.database.core import (
@@ -36,7 +35,6 @@ try:
 except ImportError:
     try:
         from database.analytics_repo import UsageMixin  # type: ignore
-        from database.billing_repo import BillingMixin  # type: ignore
         from database.cache import config_cache  # type: ignore
         from database.chat_repo import ChatMixin  # type: ignore
         from database.core import (  # type: ignore
@@ -67,7 +65,6 @@ except ImportError:
 
         sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         from database.analytics_repo import UsageMixin  # type: ignore
-        from database.billing_repo import BillingMixin  # type: ignore
         from database.cache import config_cache  # type: ignore
         from database.chat_repo import ChatMixin  # type: ignore
         from database.core import (  # type: ignore
@@ -102,7 +99,6 @@ class DatabaseService(
     ChatMixin,
     DocumentMixin,
     DiscoveryMixin,
-    BillingMixin,
     QuotaMixin,
     UsageMixin,
 ):

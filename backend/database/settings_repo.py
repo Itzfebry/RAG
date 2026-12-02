@@ -21,6 +21,9 @@ RAG_SETTING_DEFAULTS: dict[str, Any] = {
     "rag_match_count_short": 6,
     "rag_match_count_long": 8,
     "rag_match_threshold": None,
+    # Kuota gratis TOTAL (tanpa reset) untuk user tanpa grant manual. Dipindah
+    # dari pricing_config setelah fitur harga dihapus.
+    "default_daily_prompts": 10,
     # Dinaikkan tiap kali index knowledge berubah. Dipakai sebagai bagian kunci
     # rag_cache supaya instance serverless lain tidak menyajikan chunk basi.
     "knowledge_version": 0,
@@ -69,6 +72,10 @@ def _clamp_rag_settings(data: dict[str, Any]) -> dict[str, Any]:
         out["rag_match_threshold"] = None if t in (None, "") else max(0.0, min(1.0, float(t)))
     except Exception:
         out["rag_match_threshold"] = None
+    try:
+        out["default_daily_prompts"] = max(0, min(1_000_000, int(out.get("default_daily_prompts") or 0)))
+    except Exception:
+        out["default_daily_prompts"] = RAG_SETTING_DEFAULTS["default_daily_prompts"]
     return out
 
 
@@ -284,18 +291,6 @@ class ConfigMixin:
                     },
                 ]
             },
-            "pricing_config": {
-                "default_daily_prompts": 10,
-                "plans": [
-                    {"id": "100", "label": "Paket 100 Prompt", "prompts": 100, "amount": 30000, "popular": False},
-                    {"id": "200", "label": "Paket 200 Prompt", "prompts": 200, "amount": 50000, "popular": True},
-                    {"id": "1000", "label": "Paket 1000 Prompt", "prompts": 1000, "amount": 500000, "popular": False},
-                ],
-                "payment_qris": "",
-                "payment_instructions": "",
-                "contact": "",
-                "order_note": "Pembayaran tercatat otomatis — kuota aktif sendiri begitu dana masuk.",
-            },
         }.get(table_name, {})
         result = _read_local_json(f"{table_name}.json", default_data)
         config_cache.set(table_name, result)
@@ -405,6 +400,7 @@ class ConfigMixin:
                     # supaya satu kolom yang belum ada tidak menggagalkan SEMUA update.
                     optional = (
                         "knowledge_version",
+                        "default_daily_prompts",
                         "discovery_max_turns",
                         "discovery_ip_per_min",
                         "discovery_ip_per_day",

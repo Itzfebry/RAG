@@ -15,8 +15,8 @@ export interface DailyQuota {
   mode: "daily" | "total" | "legacy" | "unlimited" | "expired";
   plan_id?: string | null;
   plan_label?: string | null;
-  /** "plan" (paket paid) | "manual" (grant admin) | "default" | "unlimited" */
-  plan_source?: "plan" | "manual" | "default" | "unlimited" | null;
+  /** "manual" (grant admin) | "default" | "unlimited" */
+  plan_source?: "manual" | "default" | "unlimited" | null;
   /** true = pelanggan paket (plan paid / grant manual). */
   subscribed?: boolean | null;
   /** "daily" = reset harian WIB; "total" = kumulatif tanpa reset (kuota gratis). */
@@ -194,8 +194,8 @@ export interface AdminUserQuota {
   mode: "daily" | "total" | "legacy" | "unlimited" | "expired";
   plan_id?: string | null;
   plan_label?: string | null;
-  /** "plan" (paket paid) | "manual" (grant admin) | "default" (kuota default) | "unlimited" */
-  plan_source?: "plan" | "manual" | "default" | "unlimited" | null;
+  /** "manual" (grant admin) | "default" (kuota default) | "unlimited" */
+  plan_source?: "manual" | "default" | "unlimited" | null;
   /** true = langganan/mendapat kuota khusus; false = tidak berlangganan (kuota default). */
   subscribed?: boolean | null;
   period?: "daily" | "total" | null;
@@ -221,17 +221,6 @@ export interface AdminUser {
   unlimited?: boolean;
   /** Status kuota harian dari backend (sumber kebenaran, bukan max_prompts). */
   quota?: AdminUserQuota | null;
-  plan_label?: string | null;
-  plan_source?: AdminUserQuota["plan_source"];
-  subscribed?: boolean | null;
-  plan_expires_at?: string | null;
-  plan_days_left?: number | null;
-  daily_limit?: number | null;
-  daily_used?: number | null;
-  daily_remaining?: number | null;
-  quota_mode?: AdminUserQuota["mode"] | null;
-  quota_day?: string | null;
-  quota_reset?: string | null;
   /** Grant kuota manual admin (null = tidak ada). */
   manual_daily_limit?: number | null;
   manual_plan_label?: string | null;
@@ -240,9 +229,6 @@ export interface AdminUser {
   created_at?: string | null;
   updated_at?: string | null;
 }
-
-/** Ringkasan paket pricing untuk dropdown grant manual (lihat PricingPlan). */
-export type PricingPlanSummary = Pick<PricingPlan, "id" | "label" | "prompts" | "days">;
 
 /* ---- knowledge base ---- */
 
@@ -307,7 +293,7 @@ export interface AppSettingsRaw {
   [key: string]: unknown;
 }
 
-/* ---- admin: konfigurasi persona/styles/pricing ---- */
+/* ---- admin: konfigurasi persona/styles ---- */
 
 export interface IdentityConfig {
   name: string;
@@ -362,28 +348,6 @@ export interface StyleConfig {
   prompt: string;
 }
 
-export interface PricingPlan {
-  id: string;
-  label: string;
-  prompts: number;
-  /** Masa aktif dalam hari; 0/kosong = tanpa batas waktu. */
-  days?: number | null;
-  amount: number;
-  popular: boolean;
-  original_amount?: number | string | null;
-  /** true = paket ini dapat fitur upload dokumen (command /doc). */
-  doc_upload?: boolean;
-}
-
-export interface PricingData {
-  default_daily_prompts?: number;
-  plans: PricingPlan[];
-  payment_qris: string;
-  payment_instructions: string;
-  contact: string;
-  order_note: string;
-}
-
 /* ---- admin: bootstrap (gabungan semua data panel) ---- */
 
 export interface ModelConfigRaw {
@@ -404,7 +368,6 @@ export interface AdminBootstrapConfig {
   communication?: CommunicationConfig;
   system?: SystemConfig;
   response_styles?: { styles?: StyleConfig[] };
-  pricing?: PricingData;
 }
 
 export interface AdminModelsPayload extends ModelConfigRaw {

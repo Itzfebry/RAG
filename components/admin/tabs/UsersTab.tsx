@@ -26,12 +26,11 @@ import {
   inputCls,
 } from "../adminStyles";
 import { fmtDateTime } from "../lib-helpers";
-import type { AdminUser, PricingPlanSummary } from "@/lib/api-types";
+import type { AdminUser } from "@/lib/api-types";
 import type { AppSettings, AppSettingsSetter } from "../hooks/use-admin-users";
 
 export type ManualQuotaPayload = {
   prompts: number;
-  plan_id?: string | null;
   days?: number;
   label?: string | null;
 };
@@ -45,7 +44,6 @@ export type UserFormState = {
 };
 
 export type GrantFormState = {
-  plan_id: string;
   prompts: string;
   days: string;
   label: string;
@@ -57,8 +55,6 @@ export type UsersTabProps = {
   syncingUsers: boolean;
   appSettings: AppSettings;
   setAppSettings: AppSettingsSetter;
-  /** Paket dari tab Pricing (default kuota, kuota paket) untuk grant manual. */
-  plans: PricingPlanSummary[];
   onSaveSettings: () => Promise<void>;
   onSyncLocalUsers: () => Promise<void>;
   userModalOpen: boolean;
@@ -84,7 +80,6 @@ export function UsersTab({
   syncingUsers,
   appSettings,
   setAppSettings,
-  plans,
   onSaveSettings: handleSaveSettings,
   onSyncLocalUsers: handleSyncLocalUsers,
   userModalOpen,
@@ -110,12 +105,10 @@ export function UsersTab({
     if (!editingUserId) return;
     const prompts = Math.floor(Number(grantForm.prompts));
     if (!Number.isFinite(prompts) || prompts <= 0) return;
-    const selected = plans.find((p) => String(p.id) === grantForm.plan_id);
     await handleGrantQuota(editingUserId, {
       prompts,
-      plan_id: grantForm.plan_id || null,
       days: Math.max(0, Math.floor(Number(grantForm.days) || 0)),
-      label: grantForm.label.trim() || (selected ? `${selected.label} (manual)` : "Kuota manual"),
+      label: grantForm.label.trim() || "Kuota manual",
     });
   };
   return (
@@ -161,6 +154,22 @@ export function UsersTab({
               value={appSettings.trial_prompts}
               onChange={(e) =>
                 setAppSettings((p) => ({ ...p, trial_prompts: Number(e.target.value) }))
+              }
+              className={`${inputCls} w-32`}
+            />
+          </div>
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5">
+              <Label className={tLabelPlain}>Kuota gratis total per user</Label>
+              <FieldInfo text="Jumlah prompt gratis kumulatif untuk user tanpa grant manual. Tanpa reset harian. User yang butuh lebih bisa diberi grant manual atau flag Unlimited." />
+            </div>
+            <Input
+              type="number"
+              min={0}
+              max={1000000}
+              value={appSettings.default_daily_prompts}
+              onChange={(e) =>
+                setAppSettings((p) => ({ ...p, default_daily_prompts: Number(e.target.value) }))
               }
               className={`${inputCls} w-32`}
             />
@@ -362,7 +371,7 @@ export function UsersTab({
                 is_active: true,
                 unlimited: false,
               });
-              setGrantForm({ plan_id: "", prompts: "", days: "0", label: "" });
+              setGrantForm({ prompts: "", days: "0", label: "" });
               setUserModalOpen(true);
             }}
             className="h-9 bg-white text-black hover:bg-zinc-100 gap-1.5 text-[16px] font-medium"
@@ -436,15 +445,9 @@ export function UsersTab({
                               ? "Manual habis"
                               : `Manual: ${planLabel || "kuota manual"}`,
                           }
-                        : planSource === "plan"
-                          ? {
-                              text: quotaExpired
-                                ? "Langganan habis"
-                                : `Langganan: ${planLabel || "-"}`,
-                            }
-                          : planSource === "default"
-                            ? { text: "Tidak berlangganan" }
-                            : { text: "Tidak diketahui" };
+                        : planSource === "default"
+                          ? { text: "Tidak berlangganan" }
+                          : { text: "Tidak diketahui" };
                     // max_prompts legacy > 0 = batas kumulatif lama; 0 = tak dipakai lagi,
                     // jadi jangan tampilkan "kuota habis" atau ∞ palsu.
                     const hasLegacyLimit = Number(u.max_prompts) > 0;
@@ -591,11 +594,11 @@ export function UsersTab({
                           <div className="mt-1 text-[12px] text-zinc-500">
                             {isUnlimited
                               ? "tanpa batas harian"
-                              : u.plan_label
-                                ? `paket: ${u.plan_label} · ${isTotal ? "total, tanpa reset" : "reset 00:00 WIB"}`
+                              : planSource === "manual"
+                                ? `manual: ${planLabel || "kuota manual"} · ${isTotal ? "total, tanpa reset" : "reset 00:00 WIB"}`
                                 : isTotal
                                   ? "kuota gratis · total, tanpa reset"
-                                  : "paket tidak dikenal"}
+                                  : "kuota default"}
                           </div>
                           {hasLegacyLimit && !hasDaily && (
                             <div className="mt-1 text-[12px] text-zinc-600">
@@ -633,7 +636,6 @@ export function UsersTab({
                                   unlimited: Boolean(u.unlimited),
                                 });
                                 setGrantForm({
-                                  plan_id: "",
                                   prompts: u.manual_daily_limit ? String(u.manual_daily_limit) : "",
                                   days: "0",
                                   label: u.manual_plan_label || "",
@@ -735,8 +737,8 @@ export function UsersTab({
                       : "Set Unlimited (tanpa batas)"}
                   </Button>
                   <p className="text-[12px] text-zinc-500">
-                    Satu-satunya cara memberi akses tanpa batas. User lain memakai kuota harian
-                    (paket paid atau default di tab Pricing).
+                    Satu-satunya cara memberi akses tanpa batas. User lain memakai kuota
+                    default global atau grant manual.
                   </p>
                 </div>
                 <label className="flex items-center gap-2 text-[16px] text-zinc-300">
@@ -758,11 +760,9 @@ export function UsersTab({
                       Status saat ini:{" "}
                       {editingUser?.unlimited
                         ? "Unlimited"
-                        : editingUser?.plan_source === "manual"
+                        : editingUser?.quota?.plan_source === "manual"
                           ? `manual — ${editingUser?.manual_plan_label || "kuota manual"}`
-                          : editingUser?.plan_source === "plan"
-                            ? `langganan — ${editingUser?.plan_label || "-"}`
-                            : "tidak berlangganan"}
+                          : "tidak berlangganan"}
                       {editingUser?.manual_daily_limit
                         ? ` · ${editingUser.manual_daily_limit} prompt/hari`
                         : ""}
@@ -793,31 +793,16 @@ export function UsersTab({
                       </div>
                     </div>
                     <div className="space-y-2">
-                      <Label className={tLabelPlain}>Paket acuan (opsional)</Label>
-                      <select
-                        value={grantForm.plan_id}
-                        onChange={(e) => {
-                          const id = e.target.value;
-                          const p = plans.find((pl) => String(pl.id) === id);
-                          setGrantForm((prev) => ({
-                            ...prev,
-                            plan_id: id,
-                            prompts: prev.prompts || (p ? String(p.prompts) : prev.prompts),
-                            days: prev.days && prev.days !== "0" ? prev.days : String(p?.days || 0),
-                          }));
-                        }}
-                        className="h-9 w-full rounded-md border border-white/10 bg-zinc-900 px-3 text-[14px] text-zinc-200"
-                      >
-                        <option value="">Tanpa paket (angka manual saja)</option>
-                        {plans.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.label} · {p.prompts} prompt/hari
-                          </option>
-                        ))}
-                      </select>
+                      <Label className={tLabelPlain}>Label (opsional)</Label>
+                      <Input
+                        value={grantForm.label}
+                        onChange={(e) => setGrantForm((p) => ({ ...p, label: e.target.value }))}
+                        placeholder="mis. Bonus pelanggan"
+                        className={inputCls}
+                      />
                       <p className="text-[12px] text-zinc-500">
-                        0 hari = tanpa batas waktu. Grant manual menang atas paket paid & kuota
-                        default, tapi kalah dari Unlimited.
+                        0 hari = tanpa batas waktu. Grant manual menang atas kuota default, tapi kalah
+                        dari Unlimited.
                       </p>
                     </div>
                     <div className="flex justify-end gap-2">

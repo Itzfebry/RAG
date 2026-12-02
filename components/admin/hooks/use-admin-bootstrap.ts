@@ -38,7 +38,6 @@ import type {
   ModelCatalogEntry,
   PersonalConfig,
   PersonalityConfig,
-  PricingData,
   StyleConfig,
   SystemConfig,
 } from "@/lib/api-types";
@@ -55,7 +54,6 @@ export type TabType =
   | "instructions"
   | "models"
   | "styles"
-  | "pricing"
   | "prospects";
 
 export type AdminBootstrapDeps = {
@@ -132,13 +130,6 @@ export function useAdminBootstrap({
     formatting_rules: "",
   });
   const [stylesData, setStylesData] = useState<{ styles: StyleConfig[] }>({ styles: [] });
-  const [pricingData, setPricingData] = useState<PricingData>({
-    plans: [],
-    payment_qris: "",
-    payment_instructions: "",
-    contact: "",
-    order_note: "",
-  });
 
   const [modelConfig, setModelConfig] = useState({
     active_model: "",
@@ -189,15 +180,6 @@ export function useAdminBootstrap({
       if (Array.isArray(c.response_styles?.styles)) {
         const styles = c.response_styles.styles;
         setStylesData({ styles });
-      }
-      if (c.pricing) {
-        setPricingData({
-          plans: Array.isArray(c.pricing.plans) ? c.pricing.plans : [],
-          payment_qris: c.pricing.payment_qris || "",
-          payment_instructions: c.pricing.payment_instructions || "",
-          contact: c.pricing.contact || "",
-          order_note: c.pricing.order_note || "",
-        });
       }
 
       onBootstrapKnowledge(b);
@@ -543,53 +525,6 @@ export function useAdminBootstrap({
     }
   };
 
-  const handleSavePricing = async () => {
-    setSaving(true);
-    try {
-      const j = await fetchApi<{
-        pricing?: {
-          plans?: {
-            id: string;
-            label: string;
-            prompts: number;
-            days?: number | null;
-            amount: number;
-            popular: boolean;
-            original_amount?: number | null;
-          }[];
-          payment_qris?: string;
-          payment_instructions?: string;
-          contact?: string;
-          order_note?: string;
-        };
-      }>("/api/python/admin/pricing", {
-        method: "PUT",
-        json: pricingData,
-      });
-      if (j.pricing) {
-        setPricingData({
-          plans: Array.isArray(j.pricing.plans) ? j.pricing.plans : [],
-          payment_qris: j.pricing.payment_qris || "",
-          payment_instructions: j.pricing.payment_instructions || "",
-          contact: j.pricing.contact || "",
-          order_note: j.pricing.order_note || "",
-        });
-      }
-      pushToast("success", "Tersimpan", "Harga & paket diperbarui.");
-    } catch (e) {
-      if (e instanceof ApiError && e.status > 0) {
-        if (authExpired(e.status)) return;
-        const d = (e.data ?? {}) as { detail?: unknown };
-        const str = typeof d.detail === "string" ? d.detail : `Gagal menyimpan (HTTP ${e.status})`;
-        pushToast("error", "Gagal simpan", str.slice(0, 160));
-      } else {
-        pushToast("error", "Gagal simpan", "Tidak bisa menghubungi backend");
-      }
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const buildLocalExportBlob = () => {
     const exportObj: AdminExportPayload = {
       version: 1,
@@ -811,8 +746,6 @@ export function useAdminBootstrap({
     setSysData,
     stylesData,
     setStylesData,
-    pricingData,
-    setPricingData,
     modelConfig,
     setModelConfig,
     availableModels,
@@ -837,7 +770,6 @@ export function useAdminBootstrap({
     handleTestModel,
     handleSaveModelConfig,
     handleSaveConfig,
-    handleSavePricing,
     showJsonModal,
     setShowJsonModal,
     jsonText,
@@ -873,6 +805,7 @@ function parseAppSettingsBoot(s: AppSettingsRaw) {
     rag_match_count_long: Number(s.rag_match_count_long ?? 8),
     rag_match_threshold:
       threshold === null || threshold === undefined || threshold === "" ? null : Number(threshold),
+    default_daily_prompts: num(s.default_daily_prompts, 10),
     discovery_max_turns: num(s.discovery_max_turns, 10),
     discovery_ip_per_min: num(s.discovery_ip_per_min, 12),
     discovery_ip_per_day: num(s.discovery_ip_per_day, 60),
