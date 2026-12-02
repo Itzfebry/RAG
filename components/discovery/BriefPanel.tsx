@@ -206,7 +206,7 @@ export default function BriefPanel({ open, onClose, sessionId, history, authenti
             </p>
 
             {error && (
-              <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-700">
+              <p className="rounded-lg border border-[var(--chat-danger-line)] bg-[var(--chat-danger-bg)] px-3 py-2 text-[13px] text-[var(--chat-danger)]">
                 {error}
               </p>
             )}
@@ -243,7 +243,7 @@ export default function BriefPanel({ open, onClose, sessionId, history, authenti
                   className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--chat-line)] px-4 text-[13px] text-[var(--chat-secondary)] transition-colors hover:text-[var(--chat-text)]"
                 >
                   {copied ? (
-                    <Check className="size-4 text-emerald-600" />
+                    <Check className="size-4 text-[var(--chat-ok)]" />
                   ) : (
                     <Copy className="size-4" />
                   )}
@@ -287,7 +287,7 @@ export default function BriefPanel({ open, onClose, sessionId, history, authenti
             )}
 
             {error && (
-              <p className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-700">
+              <p className="mt-3 rounded-lg border border-[var(--chat-danger-line)] bg-[var(--chat-danger-bg)] px-3 py-2 text-[13px] text-[var(--chat-danger)]">
                 {error}
               </p>
             )}

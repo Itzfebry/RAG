@@ -33,9 +33,14 @@ const STATUS: Record<
   DiscoveryStatus,
   { label: string; short: string; dot: string; Icon: typeof Check }
 > = {
-  confirmed: { label: "Terkonfirmasi", short: "Terisi", dot: "text-emerald-600", Icon: Check },
-  inferred: { label: "Perkiraan", short: "Perkiraan", dot: "text-amber-600", Icon: Circle },
-  needs_validation: { label: "Perlu cek", short: "Perlu cek", dot: "text-sky-600", Icon: Circle },
+  confirmed: { label: "Terkonfirmasi", short: "Terisi", dot: "text-[var(--chat-ok)]", Icon: Check },
+  inferred: { label: "Perkiraan", short: "Perkiraan", dot: "text-[var(--chat-warn)]", Icon: Circle },
+  needs_validation: {
+    label: "Perlu cek",
+    short: "Perlu cek",
+    dot: "text-[var(--chat-info)]",
+    Icon: Circle,
+  },
   unknown: { label: "Belum diisi", short: "", dot: "text-[var(--chat-muted)]", Icon: Circle },
 };
 

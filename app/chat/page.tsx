@@ -11,11 +11,14 @@ import {
   Copy,
   FileText,
   Loader2,
+  Moon,
   RotateCcw,
   Square,
+  Sun,
   X,
 } from "lucide-react";
 import Markdown from "@/components/chat/markdown";
+import { AnimatedContent, BlurText, DotGrid, ShinyText } from "@/components/chat/react-bits";
 import BriefPanel from "@/components/discovery/BriefPanel";
 import BusinessIntelligencePanel, {
   STAGES,
@@ -30,8 +33,11 @@ const MAX_HISTORY_MESSAGES = 20;
 const SESSION_KEY = "itz_discovery_session";
 const MESSAGES_KEY = "itz_discovery_messages";
 const STATE_KEY = "itz_discovery_state";
+const THEME_KEY = "itz_chat_theme";
 const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--chat-accent)]/45";
+
+type Theme = "light" | "dark";
 
 interface Message {
   id: string;
@@ -58,7 +64,7 @@ function ITZStreaming({ trace }: { trace?: string[] }) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-2 text-[14px] font-medium text-[var(--chat-secondary)]">
-        <span>ITZ AI</span>
+        <ShinyText text="ITZ AI" speed={3.5} />
         <span className="flex items-center gap-1" aria-hidden>
           {[0, 1, 2].map((i) => (
             <span
@@ -164,6 +170,7 @@ export default function DiscoveryPage() {
   const [starterPaused, setStarterPaused] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [theme, setTheme] = useState<Theme>("light");
 
   const abortRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -186,6 +193,23 @@ export default function DiscoveryPage() {
       /* storage tidak wajib */
     }
   }, []);
+
+  /* Tema: pakai pilihan tersimpan; jika belum ada, ikuti preferensi sistem. */
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      setTheme(saved === "dark" || saved === "light" ? saved : prefersDark ? "dark" : "light");
+    } catch {
+      /* localStorage tidak wajib */
+    }
+  }, []);
+
+  /* Warna chrome browser ikut tema supaya tidak ada kontras kasar. */
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#161513" : "#faf8f4");
+  }, [theme]);
 
   const loadConfig = useCallback(async (sid: string) => {
     if (!sid) return;
@@ -503,6 +527,18 @@ export default function DiscoveryPage() {
     }
   };
 
+  const toggleTheme = () => {
+    setTheme((prev) => {
+      const next: Theme = prev === "dark" ? "light" : "dark";
+      try {
+        localStorage.setItem(THEME_KEY, next);
+      } catch {
+        /* localStorage tidak wajib */
+      }
+      return next;
+    });
+  };
+
   /* ── Aksi balasan ──────────────────────────────────────────────────── */
 
   const copyMessage = async (id: string, text: string) => {
@@ -536,7 +572,7 @@ export default function DiscoveryPage() {
   );
 
   return (
-    <div className="chat-field min-h-dvh overflow-x-clip font-sans">
+    <div className="chat-field min-h-dvh overflow-x-clip font-sans" data-theme={theme}>
       <header className="sticky top-0 z-30 border-b border-[var(--chat-line)] bg-[var(--chat-bg)]/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-[1120px] items-center gap-3 px-5 sm:px-6">
           <Link href="/" className="text-[15px] font-medium tracking-tight text-[var(--chat-text)]">
@@ -551,6 +587,16 @@ export default function DiscoveryPage() {
               {usedTurns === null ? `${maxTurns} pesan / sesi` : `${usedTurns}/${maxTurns} pesan`}
             </span>
             <span className="hidden h-3.5 w-px bg-[var(--chat-line)] sm:block" aria-hidden />
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={theme === "dark" ? "Tema terang" : "Tema gelap"}
+              aria-label={theme === "dark" ? "Ganti ke tema terang" : "Ganti ke tema gelap"}
+              aria-pressed={theme === "dark"}
+              className={`inline-flex size-8 items-center justify-center rounded-lg text-[var(--chat-muted)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)] ${FOCUS}`}
+            >
+              {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+            </button>
             <button
               type="button"
               onClick={reset}
@@ -586,8 +632,9 @@ export default function DiscoveryPage() {
         {/* Kolom percakapan */}
         <main className="flex min-h-[calc(100dvh-7rem)] min-w-0 flex-1 flex-col">
           {messages.length === 0 ? (
-            <section className="mx-auto my-auto w-full max-w-[1040px] py-10">
-              <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+            <section className="relative mx-auto my-auto w-full max-w-[1040px] py-10">
+              <DotGrid />
+              <div className="relative z-10 grid items-center gap-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
                 <div className="min-w-0">
                   <p className="flex items-center gap-2 text-[12px] text-[var(--chat-muted)]">
                     <span
@@ -597,37 +644,46 @@ export default function DiscoveryPage() {
                     Konsultasi bisnis
                   </p>
                   <h1 className="mt-4 text-balance font-serif text-[clamp(1.75rem,3.4vw,2.6rem)] font-normal leading-[1.1] tracking-[-0.01em] text-[var(--chat-text)]">
-                    Ceritakan bisnis Anda, kami bantu arahkan
+                    <BlurText text="Ceritakan bisnis Anda, kami bantu arahkan" />
                   </h1>
-                  <p className="mt-4 max-w-[54ch] text-[14.5px] leading-[1.7] text-[var(--chat-secondary)]">
-                    Kami dengarkan dulu: bisnis Anda, cara kerjanya, dan bagian yang paling ingin
-                    diperbaiki. Lalu kami bantu memilih solusi paling relevan dari layanan ITZ, dan
-                    merangkumnya jadi brief proyek untuk ditindaklanjuti tim kami.
-                  </p>
+                  <AnimatedContent className="mt-4" delay={0.15} y={12} duration={0.5}>
+                    <p className="max-w-[54ch] text-[14.5px] leading-[1.7] text-[var(--chat-secondary)]">
+                      Kami dengarkan dulu: bisnis Anda, cara kerjanya, dan bagian yang paling ingin
+                      diperbaiki. Lalu kami bantu memilih solusi paling relevan dari layanan ITZ,
+                      dan merangkumnya jadi brief proyek untuk ditindaklanjuti tim kami.
+                    </p>
+                  </AnimatedContent>
 
                   <div className="mt-8 grid gap-2 sm:grid-cols-2">
                     {starterOrder.map((starterIndex, slot) => (
-                      <button
+                      <AnimatedContent
                         key={`${slot}:${starterIndex}`}
-                        type="button"
-                        onClick={() => void send(STARTERS[starterIndex])}
-                        onMouseEnter={() => setStarterPaused(true)}
-                        onMouseLeave={() => setStarterPaused(false)}
-                        onFocus={() => setStarterPaused(true)}
-                        onBlur={() => setStarterPaused(false)}
-                        className={`group flex min-h-[84px] animate-in fade-in slide-in-from-bottom-3 items-start gap-2.5 rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)]/70 p-3.5 text-left duration-700 hover:border-[var(--chat-accent)]/30 hover:bg-[var(--chat-card)] motion-reduce:animate-none ${FOCUS}`}
+                        className="h-full"
+                        delay={slot * 0.05}
+                        y={16}
+                        duration={0.6}
                       >
-                        <span className="mt-px font-mono text-[10px] tabular-nums text-[var(--chat-muted)]">
-                          {String(slot + 1).padStart(2, "0")}
-                        </span>
-                        <span className="flex-1 text-[13px] leading-[1.55] text-[var(--chat-secondary)] group-hover:text-[var(--chat-text)]">
-                          {STARTERS[starterIndex]}
-                        </span>
-                        <ArrowUpRight
-                          className="mt-0.5 size-4 shrink-0 text-[var(--chat-accent)] opacity-0 transition-opacity group-hover:opacity-100"
-                          aria-hidden
-                        />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => void send(STARTERS[starterIndex])}
+                          onMouseEnter={() => setStarterPaused(true)}
+                          onMouseLeave={() => setStarterPaused(false)}
+                          onFocus={() => setStarterPaused(true)}
+                          onBlur={() => setStarterPaused(false)}
+                          className={`group flex h-full min-h-[84px] w-full items-start gap-2.5 rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)]/70 p-3.5 text-left hover:border-[var(--chat-accent)]/30 hover:bg-[var(--chat-card)] ${FOCUS}`}
+                        >
+                          <span className="mt-px font-mono text-[10px] tabular-nums text-[var(--chat-muted)]">
+                            {String(slot + 1).padStart(2, "0")}
+                          </span>
+                          <span className="flex-1 text-[13px] leading-[1.55] text-[var(--chat-secondary)] group-hover:text-[var(--chat-text)]">
+                            {STARTERS[starterIndex]}
+                          </span>
+                          <ArrowUpRight
+                            className="mt-0.5 size-4 shrink-0 text-[var(--chat-accent)] opacity-0 transition-opacity group-hover:opacity-100"
+                            aria-hidden
+                          />
+                        </button>
+                      </AnimatedContent>
                     ))}
                   </div>
 
@@ -636,22 +692,26 @@ export default function DiscoveryPage() {
                   </p>
                 </div>
 
-                <BriefPreview />
+                <AnimatedContent delay={0.2} y={24} duration={0.65}>
+                  <BriefPreview />
+                </AnimatedContent>
               </div>
             </section>
           ) : (
             <div className="space-y-7">
               {messages.map((m) =>
                 m.role === "user" ? (
-                  <div key={m.id} className="flex justify-end">
+                  <AnimatedContent key={m.id} className="flex justify-end" y={10} duration={0.32}>
                     <div className="max-w-[85%] rounded-2xl rounded-br-md border border-[var(--chat-line)] bg-[var(--chat-raised)] px-4 py-2.5 text-[14.5px] leading-[1.6] text-[var(--chat-text)]">
                       {m.content}
                     </div>
-                  </div>
+                  </AnimatedContent>
                 ) : (
-                  <div
+                  <AnimatedContent
                     key={m.id}
                     className="group/msg max-w-[72ch]"
+                    y={14}
+                    duration={0.42}
                     aria-busy={m.id === streamingId}
                   >
                     <div className="mb-2 flex items-center gap-2">
@@ -695,14 +755,19 @@ export default function DiscoveryPage() {
                         </button>
                       </div>
                     )}
-                  </div>
+                  </AnimatedContent>
                 ),
               )}
               <div role="status" aria-live="polite" className="sr-only">
                 {loading ? "ITZ AI sedang menyusun jawaban." : ""}
               </div>
               {carriedSuggestions.length > 0 && (
-                <div className="max-w-[72ch]">
+                <AnimatedContent
+                  key={carriedSuggestions.join("|")}
+                  className="max-w-[72ch]"
+                  y={10}
+                  duration={0.35}
+                >
                   <p className="mb-2 text-[12px] text-[var(--chat-muted)]">
                     {loading ? "Menunggu jawaban ITZ AI…" : "Lanjutkan dengan"}
                   </p>
@@ -719,10 +784,14 @@ export default function DiscoveryPage() {
                       </button>
                     ))}
                   </div>
-                </div>
+                </AnimatedContent>
               )}
               {messages.filter((m) => m.role === "user").length >= 3 && !loading && !outOfTurns && (
-                <div className="max-w-[72ch] rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-4">
+                <AnimatedContent
+                  className="max-w-[72ch] rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-4"
+                  y={12}
+                  duration={0.4}
+                >
                   <p className="text-[14px] leading-[1.6] text-[var(--chat-text)]">
                     Kalau sudah cukup jelas, saya bisa rangkum percakapan ini jadi brief proyek
                     untuk tim ITZ tindak lanjuti.
@@ -735,7 +804,7 @@ export default function DiscoveryPage() {
                     <FileText className="size-4" />
                     Buat brief proyek
                   </button>
-                </div>
+                </AnimatedContent>
               )}
             </div>
           )}
@@ -776,13 +845,13 @@ export default function DiscoveryPage() {
               </span>
             </button>
             {mobileCardOpen && (
-              <div className="mt-2">
+              <AnimatedContent className="mt-2" y={-8} duration={0.3}>
                 <BusinessIntelligencePanel
                   state={discoveryState}
                   loading={insightLoading}
                   onChange={setDiscoveryState}
                 />
-              </div>
+              </AnimatedContent>
             )}
           </div>
 
@@ -839,7 +908,7 @@ export default function DiscoveryPage() {
                 )}
               </div>
               {error && (
-                <p className="mb-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12.5px] text-red-700">
+                <p className="mb-2 rounded-lg border border-[var(--chat-danger-line)] bg-[var(--chat-danger-bg)] px-3 py-2 text-[12.5px] text-[var(--chat-danger)]">
                   {error}
                 </p>
               )}

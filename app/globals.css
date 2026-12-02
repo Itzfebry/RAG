@@ -729,16 +729,107 @@ details[open] > .js-faq-body {
   --chat-muted: #6f6a61;
   --chat-accent: #c8841c;
   --chat-accent-ink: #8a540c;
+  --chat-danger: #b42318;
+  --chat-danger-bg: rgba(180, 35, 24, 0.07);
+  --chat-danger-line: rgba(180, 35, 24, 0.25);
+  --chat-ok: #047857;
+  --chat-warn: #b45309;
+  --chat-info: #0369a1;
   background: var(--chat-bg);
   color: var(--chat-text);
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
 }
 
-/* Scrollbar terang khusus chat (global memakai thumb putih untuk tema gelap). */
+/* Tema gelap: warm graphite yang sama, aksen ember dinaikkan agar terbaca. */
+.chat-field[data-theme="dark"] {
+  --chat-bg: #161513;
+  --chat-card: #1c1a18;
+  --chat-raised: #262421;
+  --chat-line: rgba(239, 233, 222, 0.09);
+  --chat-text: #efe9de;
+  --chat-secondary: #b3ab9f;
+  --chat-muted: #9a9388;
+  --chat-accent: #e0a34a;
+  --chat-accent-ink: #e8b45f;
+  --chat-danger: #fca5a5;
+  --chat-danger-bg: rgba(248, 113, 113, 0.12);
+  --chat-danger-line: rgba(248, 113, 113, 0.3);
+  --chat-ok: #34d399;
+  --chat-warn: #fbbf24;
+  --chat-info: #38bdf8;
+}
+
+/* Prose pada tema gelap: warna teks dibalik, aksen tetap lewat token. */
+.chat-field[data-theme="dark"] .prose-itz :where(h2),
+.chat-field[data-theme="dark"] .prose-itz :where(strong) {
+  color: rgb(245 239 229);
+}
+.chat-field[data-theme="dark"] .prose-itz :where(hr) {
+  border-top-color: rgba(239, 233, 222, 0.1);
+}
+.chat-field[data-theme="dark"] .prose-itz :where(blockquote) {
+  color: rgb(198 191 180);
+  background: rgba(232, 180, 95, 0.07);
+}
+.chat-field[data-theme="dark"] .prose-itz :where(:not(pre) > code) {
+  background: rgba(239, 233, 222, 0.06);
+  border-color: rgba(239, 233, 222, 0.09);
+  color: rgb(238 214 170);
+}
+.chat-field[data-theme="dark"] .prose-itz :where(pre) {
+  border-color: rgba(239, 233, 222, 0.08);
+  background: #100e0c;
+}
+.chat-field[data-theme="dark"] .prose-itz :where(pre code) {
+  color: rgb(226 232 240);
+}
+.chat-field[data-theme="dark"] .prose-itz :where(pre code .keyword) {
+  color: rgb(199 146 234);
+}
+.chat-field[data-theme="dark"] .prose-itz :where(pre code .string) {
+  color: rgb(163 230 53);
+}
+.chat-field[data-theme="dark"] .prose-itz :where(pre code .function) {
+  color: rgb(129 212 250);
+}
+.chat-field[data-theme="dark"] .prose-itz :where(pre code .comment) {
+  color: rgb(160 154 145);
+}
+.chat-field[data-theme="dark"] .prose-itz :where(pre code .number) {
+  color: rgb(251 191 36);
+}
+.chat-field[data-theme="dark"] .prose-itz :where(pre code .operator) {
+  color: rgb(248 113 113);
+}
+.chat-field[data-theme="dark"] .prose-itz :where(table) {
+  border-color: rgba(239, 233, 222, 0.1);
+}
+.chat-field[data-theme="dark"] .prose-itz :where(th) {
+  background: rgba(239, 233, 222, 0.05);
+  color: rgb(240 234 224);
+  border-bottom-color: rgba(239, 233, 222, 0.1);
+}
+.chat-field[data-theme="dark"] .prose-itz :where(td) {
+  border-bottom-color: rgba(239, 233, 222, 0.06);
+}
+.chat-field[data-theme="dark"] .prose-itz :where(tbody tr:hover td) {
+  background: rgba(239, 233, 222, 0.03);
+}
+
+/* Scrollbar mengikuti tema (global memakai thumb putih, khusus tema gelap). */
 .chat-field *::-webkit-scrollbar-thumb {
   background: rgba(30, 26, 21, 0.18);
 }
 .chat-field * {
   scrollbar-color: rgba(30, 26, 21, 0.18) transparent;
+}
+.chat-field[data-theme="dark"] *::-webkit-scrollbar-thumb {
+  background: rgba(239, 233, 222, 0.18);
+}
+.chat-field[data-theme="dark"] * {
+  scrollbar-color: rgba(239, 233, 222, 0.18) transparent;
 }
 
 /* Satu set ikon: satu stroke. Lucide default 2; chat memakai 1.5. */
@@ -758,6 +849,67 @@ details[open] > .js-faq-body {
 }
 .itz-dot {
   animation: itz-dot 1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* React Bits: kilau teks (ShinyText) untuk label status aktif. */
+.shiny-text {
+  display: inline-block;
+  background-image: linear-gradient(
+    110deg,
+    var(--chat-secondary) 35%,
+    var(--chat-accent) 50%,
+    var(--chat-secondary) 65%
+  );
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: itz-shine 4s linear infinite;
+}
+@keyframes itz-shine {
+  0% {
+    background-position: 150% 0;
+  }
+  100% {
+    background-position: -150% 0;
+  }
+}
+
+/* React Bits: latar kisi titik dengan sorot ember mengikuti kursor. */
+.dot-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, var(--chat-line) 1px, transparent 1.4px);
+  background-size: 22px 22px;
+  background-position: center;
+  -webkit-mask-image: radial-gradient(ellipse 72% 62% at 50% 42%, #000 18%, transparent 72%);
+  mask-image: radial-gradient(ellipse 72% 62% at 50% 42%, #000 18%, transparent 72%);
+}
+.dot-grid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: var(--lit, 0);
+  transition: opacity 0.6s ease;
+  background: radial-gradient(
+    circle 170px at var(--mx, -300px) var(--my, -300px),
+    color-mix(in srgb, var(--chat-accent) 26%, transparent),
+    transparent 70%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shiny-text {
+    animation: none;
+    background: none;
+    color: var(--chat-secondary);
+    -webkit-text-fill-color: currentColor;
+  }
+  .dot-grid::after {
+    display: none;
+  }
 }
 
 /* Varian kaca */
