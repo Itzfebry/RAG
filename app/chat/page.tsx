@@ -109,9 +109,10 @@ export default function DiscoveryPage() {
   const [discoveryState, setDiscoveryState] = useState<DiscoveryState | null>(null);
   const [insightLoading, setInsightLoading] = useState(false);
   const [insightOpen, setInsightOpen] = useState(false);
+  const [starterIdx, setStarterIdx] = useState(0);
+  const [starterPaused, setStarterPaused] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const messagesRef = useRef<Message[]>([]);
   const stateRef = useRef<DiscoveryState | null>(null);
@@ -188,8 +189,18 @@ export default function DiscoveryPage() {
   }, [discoveryState, sessionId]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const el = document.scrollingElement;
+    el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [messages]);
+
+  /* Rekomendasi prompt tampilan awal: bergilir tiap 3 detik. Dijeda saat
+     kursor/fokus ada di kartu (WCAG 2.2.2) dan dihentikan begitu chat mulai. */
+  useEffect(() => {
+    if (messages.length > 0 || starterPaused) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = window.setInterval(() => setStarterIdx((i) => (i + 1) % STARTERS.length), 3000);
+    return () => window.clearInterval(t);
+  }, [messages.length, starterPaused]);
 
   const remaining = config?.remaining_turns;
   const maxTurns = config?.max_turns ?? 10;
@@ -392,7 +403,7 @@ export default function DiscoveryPage() {
   const canBrief = history.some((m) => m.role === "assistant" && m.content.trim().length > 0);
 
   return (
-    <div className="chat-field min-h-dvh font-sans">
+    <div className="chat-field min-h-dvh overflow-x-clip font-sans">
       <header className="sticky top-0 z-30 border-b border-[var(--chat-line)] bg-[var(--chat-bg)]/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-[1120px] items-center gap-3 px-5 sm:px-6">
           <Link href="/" className="text-[15px] font-medium tracking-tight text-[var(--chat-text)]">
@@ -448,26 +459,20 @@ export default function DiscoveryPage() {
                 merangkumnya jadi brief proyek untuk ditindaklanjuti tim kami.
               </p>
 
-              <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-[var(--chat-muted)]">
-                <li>Didengar dulu, bukan langsung ditawari</li>
-                <li>Opsi yang jelas, bukan interogasi</li>
-                <li>Berakhir dengan brief siap kirim</li>
-              </ul>
-
-              <div className="mt-8 grid gap-2 sm:grid-cols-2">
-                {STARTERS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => void send(s)}
-                    className={`group rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-4 text-left transition-colors hover:border-white/20 hover:bg-[var(--chat-raised)] ${FOCUS}`}
-                  >
-                    <span className="text-[14px] leading-[1.55] text-[var(--chat-secondary)] group-hover:text-[var(--chat-text)]">
-                      {s}
-                    </span>
-                  </button>
-                ))}
-              </div>
+              <button
+                key={starterIdx}
+                type="button"
+                onClick={() => void send(STARTERS[starterIdx])}
+                onMouseEnter={() => setStarterPaused(true)}
+                onMouseLeave={() => setStarterPaused(false)}
+                onFocus={() => setStarterPaused(true)}
+                onBlur={() => setStarterPaused(false)}
+                className={`group mt-8 flex min-h-[76px] w-full animate-in fade-in items-center rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-4 text-left duration-500 hover:border-white/20 hover:bg-[var(--chat-raised)] motion-reduce:animate-none ${FOCUS}`}
+              >
+                <span className="text-[14px] leading-[1.55] text-[var(--chat-secondary)] group-hover:text-[var(--chat-text)]">
+                  {STARTERS[starterIdx]}
+                </span>
+              </button>
 
               <p className="mt-6 text-[12px] text-[var(--chat-muted)]">
                 Tanpa akun &middot; {maxTurns} pesan per sesi
@@ -535,13 +540,12 @@ export default function DiscoveryPage() {
                   </button>
                 </div>
               )}
-              <div ref={bottomRef} />
             </div>
           )}
 
           {/* Composer: menempel di bawah kolom percakapan, tetap terlihat saat
               riwayat panjang (sticky) maupun saat halaman masih kosong. */}
-          <div className="sticky bottom-0 z-20 mt-auto bg-[var(--chat-bg)] pt-4">
+          <div className="sticky bottom-0 z-20 mt-auto bg-[var(--chat-bg)] pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-4">
             <div className="pb-1">
               {/* Toolbar mobile: aksi yang tidak tersedia di sidebar kecil. */}
               <div className="mb-2 flex gap-2 lg:hidden">
@@ -588,8 +592,8 @@ export default function DiscoveryPage() {
                   rows={1}
                   placeholder={
                     outOfTurns
-                      ? "Batas sesi tercapai. Mulai sesi baru atau buat brief"
-                      : "Ceritakan kebutuhan atau masalah bisnis Anda"
+                      ? "Batas sesi tercapai. Mulai sesi baru"
+                      : "Ceritakan kebutuhan bisnis Anda"
                   }
                   disabled={outOfTurns}
                   className="max-h-[160px] min-h-[40px] flex-1 resize-none bg-transparent px-2.5 py-2 text-[15px] leading-[1.55] text-[var(--chat-text)] placeholder:text-[var(--chat-muted)] focus:outline-none disabled:cursor-not-allowed"
@@ -616,23 +620,32 @@ export default function DiscoveryPage() {
         </main>
 
         {/* Sidebar desktop */}
-        <aside className="sticky top-[72px] hidden max-h-[calc(100dvh-6rem)] w-[320px] shrink-0 self-start space-y-3 overflow-y-auto lg:block">
+        <aside className="-mr-[20px] sticky top-[72px] hidden max-h-[calc(100dvh-6rem)] w-[340px] shrink-0 self-start space-y-3 overflow-y-auto lg:block">
           <BusinessIntelligencePanel
             state={discoveryState}
             loading={insightLoading}
             onChange={setDiscoveryState}
-            className="lg:translate-x-2"
+            className="lg:ml-[20px]"
           />
 
-          <section className="rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-[12px] text-[var(--chat-secondary)]">Sisa sesi</span>
+          <section className="ml-[20px] rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-medium text-[var(--chat-secondary)]">
+                Sisa sesi
+              </span>
               <span className="font-mono text-[12px] tabular-nums text-[var(--chat-text)]">
                 {remaining === null || remaining === undefined ? maxTurns : remaining}
                 <span className="text-[var(--chat-muted)]">/{maxTurns}</span>
               </span>
             </div>
-            <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10">
+            <div
+              className="mt-2.5 h-1 overflow-hidden rounded-full bg-white/10"
+              role="progressbar"
+              aria-label="Pemakaian sesi"
+              aria-valuenow={usedTurns ?? 0}
+              aria-valuemin={0}
+              aria-valuemax={maxTurns}
+            >
               <div
                 className="h-full rounded-full bg-[var(--chat-accent)]/70 transition-[width]"
                 style={{
@@ -640,7 +653,7 @@ export default function DiscoveryPage() {
                 }}
               />
             </div>
-            <p className="mt-2 text-[11.5px] leading-[1.5] text-[var(--chat-muted)]">
+            <p className="mt-2.5 text-[11.5px] leading-[1.5] text-[var(--chat-muted)]">
               Cukup untuk memetakan kebutuhan. Brief bisa dibuat kapan saja.
             </p>
           </section>
