@@ -621,6 +621,7 @@ export default function DiscoveryPage() {
             state={discoveryState}
             loading={insightLoading}
             onChange={setDiscoveryState}
+            className="lg:translate-x-2"
           />
 
           <section className="rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-4">
