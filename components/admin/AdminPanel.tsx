@@ -4,8 +4,6 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   User,
   BookOpen,
-  MessageSquare,
-  FileText,
   LogOut,
   Check,
   AlertCircle,
@@ -18,10 +16,8 @@ import {
   Coins,
   BarChart3,
   Inbox,
-  Brain,
   Fingerprint,
   Layers,
-  Palette,
   Loader2,
 } from "lucide-react";
 import Link from "next/link";
@@ -35,12 +31,7 @@ import { AnimatePresence, m } from "framer-motion";
 const motion = m;
 import { cardBase } from "./adminStyles";
 import { IdentityTab } from "./tabs/IdentityTab";
-import { PersonalTab } from "./tabs/PersonalTab";
 import { KnowledgeTab } from "./tabs/KnowledgeTab";
-import { PersonalityTab } from "./tabs/PersonalityTab";
-import { CommunicationTab } from "./tabs/CommunicationTab";
-import { InstructionsTab } from "./tabs/InstructionsTab";
-import { StylesTab } from "./tabs/StylesTab";
 import { PricingTab } from "./tabs/PricingTab";
 import { ProspectsTab } from "./tabs/ProspectsTab";
 import { SectionHeader } from "./SectionHeader";
@@ -146,16 +137,6 @@ export default function AdminPanel({ initialTab = "dashboard" as TabType }) {
     setSaveSuccess,
     identityData,
     setIdentityData,
-    personalData,
-    setPersonalData,
-    personalityData,
-    setPersonalityData,
-    commData,
-    setCommData,
-    sysData,
-    setSysData,
-    stylesData,
-    setStylesData,
     pricingData,
     setPricingData,
     modelConfig,
@@ -417,20 +398,13 @@ export default function AdminPanel({ initialTab = "dashboard" as TabType }) {
                 items: [{ id: "prospects", label: "Prospek", icon: Inbox }],
               },
               {
-                group: "AI & Respons",
-                items: [
-                  { id: "models", label: "AI Models", icon: Sparkles },
-                  { id: "styles", label: "Gaya Respons", icon: Palette },
-                  { id: "communication", label: "Komunikasi", icon: MessageSquare },
-                  { id: "instructions", label: "Aturan Sistem", icon: FileText },
-                ],
+                group: "AI",
+                items: [{ id: "models", label: "AI Models", icon: Sparkles }],
               },
               {
-                group: "Konten & Persona",
+                group: "Identitas & Konten",
                 items: [
                   { id: "identity", label: "Identity", icon: Fingerprint },
-                  { id: "personal", label: "Personal Info", icon: User },
-                  { id: "personality", label: "Persona", icon: Brain },
                   { id: "knowledge", label: "Knowledge Base", icon: BookOpen },
                 ],
               },
@@ -675,16 +649,6 @@ export default function AdminPanel({ initialTab = "dashboard" as TabType }) {
             />
           )}
 
-          {/* STYLES (Gaya Respons) */}
-          {activeTab === "styles" && (
-            <StylesTab
-              styles={stylesData.styles}
-              onChange={(styles) => setStylesData({ styles })}
-              onSave={() => handleSaveConfig("styles")}
-              saving={saving}
-            />
-          )}
-
           {/* PRICING (Harga & Paket) */}
           {activeTab === "pricing" && (
             <PricingTab
@@ -709,16 +673,6 @@ export default function AdminPanel({ initialTab = "dashboard" as TabType }) {
             />
           )}
 
-          {/* PERSONAL */}
-          {activeTab === "personal" && (
-            <PersonalTab
-              data={personalData}
-              onChange={setPersonalData}
-              onSave={() => handleSaveConfig("personal")}
-              saving={saving}
-            />
-          )}
-
           {/* KNOWLEDGE */}
           {activeTab === "knowledge" && (
             <KnowledgeTab
@@ -734,35 +688,6 @@ export default function AdminPanel({ initialTab = "dashboard" as TabType }) {
             />
           )}
 
-          {/* PERSONALITY */}
-          {activeTab === "personality" && (
-            <PersonalityTab
-              data={personalityData}
-              onChange={setPersonalityData}
-              onSave={() => handleSaveConfig("personality")}
-              saving={saving}
-            />
-          )}
-
-          {/* COMMUNICATION */}
-          {activeTab === "communication" && (
-            <CommunicationTab
-              data={commData}
-              onChange={setCommData}
-              onSave={() => handleSaveConfig("communication")}
-              saving={saving}
-            />
-          )}
-
-          {/* INSTRUCTIONS */}
-          {activeTab === "instructions" && (
-            <InstructionsTab
-              data={sysData}
-              onChange={setSysData}
-              onSave={() => handleSaveConfig("instructions")}
-              saving={saving}
-            />
-          )}
         </div>
       </main>
 
