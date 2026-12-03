@@ -722,13 +722,13 @@ details[open] > .js-faq-body {
 .chat-field {
   position: relative;
   --chat-grain: 0.045;
-  --chat-bg: #faf9f5;
-  --chat-card: #ffffff;
-  --chat-raised: #f0eee6;
-  --chat-line: rgba(31, 30, 29, 0.1);
-  --chat-text: #1f1e1d;
-  --chat-secondary: #3d3d3a;
-  --chat-muted: #6b6b66;
+  --chat-bg: #f4efe6;
+  --chat-card: #fbf7ee;
+  --chat-raised: #e9e2d5;
+  --chat-line: rgba(43, 38, 32, 0.13);
+  --chat-text: #2b2620;
+  --chat-secondary: #4c463c;
+  --chat-muted: #665e51;
   --chat-accent: #d97757;
   --chat-accent-ink: #a9471f;
   --chat-danger: #b42318;
@@ -744,7 +744,7 @@ details[open] > .js-faq-body {
       color-mix(in srgb, var(--chat-accent) 5%, transparent),
       transparent 70%
     ),
-    linear-gradient(180deg, #fcfbf8 0%, var(--chat-bg) 32%);
+    linear-gradient(180deg, #f9f4ea 0%, var(--chat-bg) 32%);
   color: var(--chat-text);
   transition:
     background-color 0.3s ease,
@@ -754,7 +754,7 @@ details[open] > .js-faq-body {
 /* Chat punya tema sendiri: jangan biarkan body hitam dari tema global tampil
    lewat overscroll atau celah di sekitar composer. */
 body:has(.chat-field) {
-  background: #faf9f5;
+  background: #f4efe6;
 }
 body:has(.chat-field[data-theme="dark"]) {
   background: #262624;
@@ -772,29 +772,89 @@ body:has(.chat-field[data-theme="dark"]) {
   background-size: 180px 180px;
 }
 
-/* Satu glow clay statis bernapas sangat lambat; hanya transform/opacity. */
-.chat-field::after {
-  content: "";
-  position: absolute;
+/* React Bits: Aurora — blob gradient lembut; gerak hanya via transform/opacity.
+   Fixed ke viewport supaya tetap jadi latar ambient saat percakapan memanjang.
+   `overflow: hidden` di sini juga yang memotong overhang blob, bukan ancestor. */
+.aurora {
+  position: fixed;
   inset: 0;
   z-index: 0;
+  overflow: hidden;
   pointer-events: none;
-  background: radial-gradient(
-    circle 420px at 84% 16%,
-    color-mix(in srgb, var(--chat-accent) 8%, transparent),
-    transparent 72%
-  );
-  animation: itz-glow 18s ease-in-out infinite;
 }
-@keyframes itz-glow {
-  0%,
-  100% {
-    opacity: 0.55;
-    transform: scale(1);
+.aurora-blob {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  filter: blur(64px);
+  opacity: 0.3;
+  will-change: transform;
+}
+.aurora-blob-1 {
+  width: min(46vw, 620px);
+  height: min(46vw, 620px);
+  left: -8vw;
+  top: -14vh;
+  background: color-mix(in srgb, var(--chat-accent) 30%, #e9d9c0);
+  animation: itz-aurora-1 24s ease-in-out infinite alternate;
+}
+.aurora-blob-2 {
+  width: min(38vw, 520px);
+  height: min(38vw, 520px);
+  right: -6vw;
+  top: 6vh;
+  background: color-mix(in srgb, var(--chat-accent) 18%, #e7d9c8);
+  animation: itz-aurora-2 30s ease-in-out infinite alternate;
+}
+.aurora-blob-3 {
+  width: min(42vw, 560px);
+  height: min(42vw, 560px);
+  left: 28%;
+  bottom: -22vh;
+  background: color-mix(in srgb, var(--chat-accent) 12%, #dfd2bd);
+  animation: itz-aurora-3 28s ease-in-out infinite alternate;
+}
+@keyframes itz-aurora-1 {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
   }
-  50% {
-    opacity: 1;
-    transform: scale(1.06);
+  to {
+    transform: translate3d(7vw, 5vh, 0) scale(1.14);
+  }
+}
+@keyframes itz-aurora-2 {
+  from {
+    transform: translate3d(0, 0, 0) scale(1.08);
+  }
+  to {
+    transform: translate3d(-6vw, 7vh, 0) scale(1);
+  }
+}
+@keyframes itz-aurora-3 {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(5vw, -6vh, 0) scale(1.1);
+  }
+}
+.chat-field[data-theme="dark"] .aurora-blob {
+  opacity: 0.09;
+}
+
+/* Aset ilustrasi chat: stiker mengambang pelan, hanya transform. */
+.art-float {
+  animation: itz-art-float 6s ease-in-out infinite alternate;
+}
+.art-float-slow {
+  animation-duration: 9s;
+}
+@keyframes itz-art-float {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, -6px, 0);
   }
 }
 
@@ -966,11 +1026,17 @@ body:has(.chat-field[data-theme="dark"]) {
   );
 }
 
-/* Layar kecil: teks lebih lega tanpa pola/glow; hemat paint. */
+/* Layar kecil: tanpa kisi titik, aurora tetap ada tapi lebih ringan. */
 @media (max-width: 640px) {
-  .dot-grid,
-  .chat-field::after {
+  .dot-grid {
     display: none;
+  }
+  .aurora-blob {
+    filter: blur(42px);
+    opacity: 0.18;
+  }
+  .chat-field[data-theme="dark"] .aurora-blob {
+    opacity: 0.07;
   }
 }
 
@@ -988,9 +1054,19 @@ body:has(.chat-field[data-theme="dark"]) {
     color: var(--chat-secondary);
     -webkit-text-fill-color: currentColor;
   }
-  .dot-grid::after,
-  .chat-field::after {
+  .dot-grid::after {
     display: none;
+  }
+  .aurora-blob,
+  .art-float {
+    animation: none;
+  }
+  /* Framer Motion: kunci state akhir tanpa berubah saat hydrasi. */
+  [data-reduce="true"] {
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+    will-change: auto !important;
   }
 }
 

@@ -31,8 +31,9 @@ try:
         detect_scope_change,
     )
     from backend.security.discovery_guard import (
+        MEMBER_MAX_TURNS,
         discovery_limits,
-        is_authenticated,
+        get_discovery_user,
         normalize_session_id,
     )
     from backend.security.rate_limiter import enforce_rate_limit, get_client_ip
@@ -46,8 +47,9 @@ except ImportError:
         detect_scope_change,
     )
     from security.discovery_guard import (  # type: ignore
+        MEMBER_MAX_TURNS,
         discovery_limits,
-        is_authenticated,
+        get_discovery_user,
         normalize_session_id,
     )
     from security.rate_limiter import enforce_rate_limit, get_client_ip  # type: ignore
@@ -681,8 +683,11 @@ def _email_brief(brief: dict[str, Any], markdown: str, name: str, channel: str, 
 @router.get("/config")
 def discovery_config(request: Request, session_id: str | None = None):
     """Parameter aktif untuk UI: ambang RAG, batas turn, sisa turn sesi."""
+    authenticated_user = get_discovery_user(request)
+    authenticated = authenticated_user is not None
     limits = discovery_limits()
-    max_turns = limits["max_turns"]
+    # Pengguna login dapat sesi lebih panjang; tamu memakai batas default admin.
+    max_turns = MEMBER_MAX_TURNS if authenticated else limits["max_turns"]
     remaining = None
     sid = normalize_session_id(session_id)
     if sid:
@@ -690,9 +695,19 @@ def discovery_config(request: Request, session_id: str | None = None):
         if used is not None:
             remaining = max(0, max_turns - int(used))
     settings = DatabaseService.get_app_settings()
+    user = authenticated_user
     return {
         "max_turns": max_turns,
-        "authenticated": is_authenticated(request),
+        "authenticated": authenticated,
+        "user": (
+            {
+                "username": user.get("username"),
+                "display_name": user.get("display_name"),
+                "email": user.get("email"),
+            }
+            if user
+            else None
+        ),
         "remaining_turns": remaining,
         "threshold_low": float(settings.get("rag_threshold_low") or 0.55),
         "threshold_high": float(settings.get("rag_threshold_high") or 0.67),

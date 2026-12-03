@@ -1,10 +1,19 @@
 "use client";
 
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion, type HTMLMotionProps } from "framer-motion";
 
 /* Adaptasi React Bits (reactbits.dev) untuk kebutuhan chat.
    Semua efek dimatikan otomatis saat prefers-reduced-motion aktif. */
+
+/* Preferensi motion dibaca setelah mount supaya markup server dan render
+   klien pertama identik (tidak ada hydration mismatch). */
+function useReducedMotionAfterMount() {
+  const prefers = useReducedMotion();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return mounted && Boolean(prefers);
+}
 
 /** BlurText — kata muncul dari blur lalu naik, sekali saat mount. */
 export function BlurText({
@@ -17,15 +26,20 @@ export function BlurText({
   delay?: number;
 }) {
   const words = text.split(" ");
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionAfterMount();
   return (
     <span className={className}>
       {words.map((word, i) => (
         <Fragment key={`${i}-${word}`}>
           <motion.span
-            initial={reduce ? false : { opacity: 0, filter: "blur(10px)", y: 16 }}
+            initial={{ opacity: 0, filter: "blur(10px)", y: 16 }}
             animate={{ opacity: 1, filter: "blur(0px)", y: 0 }}
-            transition={{ duration: 0.7, delay: i * (delay / 1000), ease: [0.22, 1, 0.36, 1] }}
+            transition={
+              reduce
+                ? { duration: 0 }
+                : { duration: 0.7, delay: i * (delay / 1000), ease: [0.22, 1, 0.36, 1] }
+            }
+            data-reduce={reduce ? "true" : undefined}
             style={{ display: "inline-block", willChange: "transform, filter, opacity" }}
           >
             {word}
@@ -46,13 +60,14 @@ export function AnimatedContent({
   duration = 0.45,
   ...rest
 }: HTMLMotionProps<"div"> & { delay?: number; y?: number; duration?: number }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionAfterMount();
   return (
     <motion.div
       className={className}
-      initial={reduce ? false : { opacity: 0, y }}
+      initial={{ opacity: 0, y }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration, delay, ease: [0.22, 1, 0.36, 1] }}
+      transition={reduce ? { duration: 0 } : { duration, delay, ease: [0.22, 1, 0.36, 1] }}
+      data-reduce={reduce ? "true" : undefined}
       {...rest}
     >
       {children}
@@ -105,4 +120,16 @@ export function DotGrid({ className = "" }: { className?: string }) {
   }, [reduce]);
 
   return <div ref={ref} aria-hidden className={`dot-grid ${className}`} />;
+}
+
+/** Aurora — tiga blob gradient lembut. Gerak di CSS via transform; diam otomatis
+    saat prefers-reduced-motion aktif. */
+export function AuroraBackground({ className = "" }: { className?: string }) {
+  return (
+    <div aria-hidden className={`aurora ${className}`}>
+      <span className="aurora-blob aurora-blob-1" />
+      <span className="aurora-blob aurora-blob-2" />
+      <span className="aurora-blob aurora-blob-3" />
+    </div>
+  );
 }

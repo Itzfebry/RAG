@@ -93,6 +93,8 @@ export interface DiscoveryConfig {
   max_turns: number;
   /** True bila request datang dari sesi login yang valid (untuk gating unduh brief). */
   authenticated: boolean;
+  /** Profil ringkas saat login, dipakai header chat. */
+  user?: { username: string; display_name?: string | null; email?: string | null } | null;
   remaining_turns: number | null;
   threshold_low: number;
   threshold_high: number;

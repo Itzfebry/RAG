@@ -43,7 +43,15 @@ function slugify(text: string): string {
  * Penutup alur discovery: kontak diminta di sini (bukan di awal), lalu backend
  * merangkum transkrip menjadi brief terstruktur yang bisa diunduh.
  */
-export default function BriefPanel({ open, onClose, sessionId, history, authenticated, unknownSlots = [], needsConfirmationSlots = [] }: Props) {
+export default function BriefPanel({
+  open,
+  onClose,
+  sessionId,
+  history,
+  authenticated,
+  unknownSlots = [],
+  needsConfirmationSlots = [],
+}: Props) {
   const [name, setName] = useState("");
   const [channel, setChannel] = useState<Channel>("whatsapp");
   const [contact, setContact] = useState("");
@@ -270,7 +278,17 @@ export default function BriefPanel({ open, onClose, sessionId, history, authenti
                 </p>
                 <Link
                   href="/login"
+                  onClick={() => {
+                    // Setelah login, halaman chat membuka kembali panel ini
+                    // supaya brief yang sudah jadi langsung bisa diunduh.
+                    try {
+                      sessionStorage.setItem("itz_resume_brief", "1");
+                    } catch {
+                      /* storage tidak wajib */
+                    }
+                  }}
                   className="inline-flex size-8 items-center justify-center rounded-full text-[var(--chat-muted)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)]"
+                  aria-label="Masuk untuk mengunduh brief"
                 >
                   <LogIn className="size-4" />
                 </Link>

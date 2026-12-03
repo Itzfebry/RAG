@@ -26,6 +26,9 @@ SESSION_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 # supaya "total turn" tidak ikut ter-reset di tengah percakapan.
 SESSION_WINDOW_S = 7 * 24 * 3600
 
+# Pengguna yang login di mode discovery dapat sesi lebih panjang daripada tamu.
+MEMBER_MAX_TURNS = 25
+
 
 def normalize_session_id(raw: str | None) -> str | None:
     """Validasi id sesi dari client; None bila kosong, 400 bila formatnya aneh."""
@@ -54,24 +57,29 @@ def discovery_limits() -> dict[str, int]:
     }
 
 
-def is_authenticated(request) -> bool:
-    """True bila request membawa sesi login yang valid (best-effort).
-
-    Dipakai halaman discovery untuk menandai status login (mis. akses unduh
-    brief). Akun bermasalah (belum verifikasi email, nonaktif, kuota habis)
-    diperlakukan sebagai tamu, bukan error.
-    """
+def get_discovery_user(request) -> dict | None:
+    """User login yang valid, atau None. Akun bermasalah (belum verifikasi,
+    nonaktif, kuota habis) diperlakukan sebagai tamu, bukan error."""
     try:
         try:
             from backend.api.chat import get_current_chat_user_optional
         except ImportError:
             from api.chat import get_current_chat_user_optional  # type: ignore
 
-        return get_current_chat_user_optional(request) is not None
+        return get_current_chat_user_optional(request)
     except HTTPException:
-        return False
+        return None
     except Exception:
-        return False
+        return None
+
+
+def is_authenticated(request) -> bool:
+    """True bila request membawa sesi login yang valid (best-effort).
+
+    Dipakai halaman discovery untuk menandai status login (mis. akses unduh
+    brief) dan memberi kuota sesi yang lebih panjang.
+    """
+    return get_discovery_user(request) is not None
 
 
 def enforce_discovery_limits(
@@ -84,6 +92,7 @@ def enforce_discovery_limits(
     """
     ip = get_client_ip(request)
     limits = discovery_limits()
+    max_turns = MEMBER_MAX_TURNS if is_authenticated(request) else limits["max_turns"]
     for _ in range(max(1, int(turns))):
         enforce_rate_limit(
             f"disc:min:{ip}",
@@ -102,7 +111,7 @@ def enforce_discovery_limits(
         if session_id:
             enforce_rate_limit(
                 f"disc:turn:{session_id}",
-                limits["max_turns"],
+                max_turns,
                 SESSION_WINDOW_S,
                 durable=True,
                 detail="Sesi discovery ini sudah mencapai batas pesan. Mulai sesi baru untuk melanjutkan.",

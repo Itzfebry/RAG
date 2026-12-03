@@ -10,14 +10,20 @@ import {
   Compass,
   FileText,
   Loader2,
+  LogOut,
   Moon,
   RotateCcw,
+  ShoppingBag,
   Square,
   Sun,
+  Truck,
+  WashingMachine,
+  Workflow,
   X,
 } from "lucide-react";
 import Markdown from "@/components/chat/markdown";
-import { AnimatedContent, BlurText, DotGrid } from "@/components/chat/react-bits";
+import { ChatHeroArt } from "@/components/chat/chat-art";
+import { AnimatedContent, AuroraBackground, BlurText, DotGrid } from "@/components/chat/react-bits";
 import BriefPanel from "@/components/discovery/BriefPanel";
 import BusinessIntelligencePanel, {
   STAGES,
@@ -56,6 +62,9 @@ const STARTERS = [
   "Saya ingin tahu bagian operasional mana yang paling layak diotomasi.",
   "Butuh sistem untuk tim lapangan yang sering bekerja di luar kantor.",
 ];
+
+/** Ikon per starter: membantu pemindaian visual, bukan sekadar nomor urut. */
+const STARTER_ICONS = [WashingMachine, ShoppingBag, Workflow, Truck];
 
 /** Logo resmi ITZ — aset yang sama dengan favicon, tanpa aksen oranye. */
 function ITZMark({ size = 24, alt = "ITZ" }: { size?: number; alt?: string }) {
@@ -342,9 +351,24 @@ export default function DiscoveryPage() {
   const remaining = config?.remaining_turns;
   const maxTurns = config?.max_turns ?? 10;
   const authed = config?.authenticated ?? false;
+  const profileName = config?.user?.display_name?.trim() || config?.user?.username || "";
+  const profileInitials = profileName.slice(0, 2).toUpperCase() || "ITZ";
   const usedTurns =
     remaining === null || remaining === undefined ? null : Math.max(0, maxTurns - remaining);
   const outOfTurns = remaining !== null && remaining !== undefined && remaining <= 0;
+
+  /* Login dari panel brief membawa user kembali ke sini. Buka panelnya lagi
+     supaya hasil brief yang sudah dibuat (di sessionStorage) bisa diunduh. */
+  useEffect(() => {
+    if (!authed || !sessionId) return;
+    try {
+      if (sessionStorage.getItem("itz_resume_brief") !== "1") return;
+      sessionStorage.removeItem("itz_resume_brief");
+    } catch {
+      return;
+    }
+    setBriefOpen(true);
+  }, [authed, sessionId]);
 
   const history = useMemo(
     () =>
@@ -605,6 +629,17 @@ export default function DiscoveryPage() {
     });
   };
 
+  /* Logout lalu muat ulang: riwayat tetap ada di sessionStorage, status login
+     dibaca ulang dari backend sebagai tamu. */
+  const signOut = async () => {
+    try {
+      await fetch("/api/python/user/logout", { method: "POST", credentials: "include" });
+    } catch {
+      /* cookie tetap akan kedaluwarsa sendiri */
+    }
+    window.location.assign("/chat");
+  };
+
   /* ── Aksi balasan ──────────────────────────────────────────────────── */
 
   const stop = () => abortRef.current?.abort();
@@ -619,6 +654,7 @@ export default function DiscoveryPage() {
 
   return (
     <div className="chat-field min-h-dvh overflow-x-clip font-sans" data-theme={theme}>
+      <AuroraBackground />
       <header className="sticky top-0 z-30 border-b border-[var(--chat-line)] bg-[var(--chat-bg)]/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-[1120px] items-center gap-3 px-5 sm:px-6">
           <Link href="/" className="text-[15px] font-medium tracking-tight text-[var(--chat-text)]">
@@ -661,7 +697,40 @@ export default function DiscoveryPage() {
               <FileText className="size-4" />
               Brief
             </button>
-            {!authed && (
+            {authed ? (
+              <div className="ml-1 flex items-center gap-1">
+                <span
+                  title={config?.user?.email || profileName}
+                  className="flex items-center gap-2 rounded-full border border-[var(--chat-line)] bg-[var(--chat-card)] py-1 pl-1 pr-2.5"
+                >
+                  <span
+                    aria-hidden
+                    className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--chat-accent)]/15 text-[10px] font-semibold text-[var(--chat-accent-ink)]"
+                  >
+                    {profileInitials}
+                  </span>
+                  <span className="hidden min-w-0 flex-col leading-tight md:flex">
+                    <span className="max-w-[132px] truncate text-[12px] font-medium text-[var(--chat-text)]">
+                      {profileName}
+                    </span>
+                    {config?.user?.email && (
+                      <span className="max-w-[132px] truncate text-[10.5px] text-[var(--chat-muted)]">
+                        {config.user.email}
+                      </span>
+                    )}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  title="Keluar"
+                  aria-label="Keluar dari akun"
+                  className={`inline-flex size-8 items-center justify-center rounded-lg text-[var(--chat-muted)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)] ${FOCUS}`}
+                >
+                  <LogOut className="size-4" />
+                </button>
+              </div>
+            ) : (
               <Link
                 href="/login"
                 title="Login untuk mengunduh brief"
@@ -701,36 +770,39 @@ export default function DiscoveryPage() {
                   </AnimatedContent>
 
                   <div className="mt-8 grid gap-2 sm:grid-cols-2">
-                    {starterOrder.map((starterIndex, slot) => (
-                      <AnimatedContent
-                        key={`${slot}:${starterIndex}`}
-                        className="h-full"
-                        delay={slot * 0.05}
-                        y={16}
-                        duration={0.6}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => void send(STARTERS[starterIndex])}
-                          onMouseEnter={() => setStarterPaused(true)}
-                          onMouseLeave={() => setStarterPaused(false)}
-                          onFocus={() => setStarterPaused(true)}
-                          onBlur={() => setStarterPaused(false)}
-                          className={`group flex h-full min-h-[84px] w-full items-start gap-2.5 rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)]/70 p-3.5 text-left hover:border-[var(--chat-accent)]/30 hover:bg-[var(--chat-card)] ${FOCUS}`}
+                    {starterOrder.map((starterIndex, slot) => {
+                      const StarterIcon = STARTER_ICONS[starterIndex] ?? Compass;
+                      return (
+                        <AnimatedContent
+                          key={`${slot}:${starterIndex}`}
+                          className="h-full"
+                          delay={slot * 0.05}
+                          y={16}
+                          duration={0.6}
                         >
-                          <span className="mt-px font-mono text-[10px] tabular-nums text-[var(--chat-muted)]">
-                            {String(slot + 1).padStart(2, "0")}
-                          </span>
-                          <span className="flex-1 text-[13px] leading-[1.55] text-[var(--chat-secondary)] group-hover:text-[var(--chat-text)]">
-                            {STARTERS[starterIndex]}
-                          </span>
-                          <ArrowUpRight
-                            className="mt-0.5 size-4 shrink-0 text-[var(--chat-accent)] opacity-0 transition-opacity group-hover:opacity-100"
-                            aria-hidden
-                          />
-                        </button>
-                      </AnimatedContent>
-                    ))}
+                          <button
+                            type="button"
+                            onClick={() => void send(STARTERS[starterIndex])}
+                            onMouseEnter={() => setStarterPaused(true)}
+                            onMouseLeave={() => setStarterPaused(false)}
+                            onFocus={() => setStarterPaused(true)}
+                            onBlur={() => setStarterPaused(false)}
+                            className={`group flex h-full min-h-[84px] w-full items-start gap-2.5 rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)]/70 p-3.5 text-left hover:border-[var(--chat-accent)]/30 hover:bg-[var(--chat-card)] ${FOCUS}`}
+                          >
+                            <span className="mt-px inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-[var(--chat-accent)]/10 text-[var(--chat-accent)]">
+                              <StarterIcon className="size-4" aria-hidden />
+                            </span>
+                            <span className="flex-1 text-[13px] leading-[1.55] text-[var(--chat-secondary)] group-hover:text-[var(--chat-text)]">
+                              {STARTERS[starterIndex]}
+                            </span>
+                            <ArrowUpRight
+                              className="mt-0.5 size-4 shrink-0 text-[var(--chat-accent)] opacity-0 transition-opacity group-hover:opacity-100"
+                              aria-hidden
+                            />
+                          </button>
+                        </AnimatedContent>
+                      );
+                    })}
                   </div>
 
                   <p className="mt-6 text-[12px] text-[var(--chat-muted)]">
@@ -738,7 +810,8 @@ export default function DiscoveryPage() {
                   </p>
                 </div>
 
-                <AnimatedContent delay={0.2} y={24} duration={0.65}>
+                <AnimatedContent delay={0.2} y={24} duration={0.65} className="space-y-4">
+                  <ChatHeroArt className="hidden sm:block" />
                   <BriefPreview />
                 </AnimatedContent>
               </div>
