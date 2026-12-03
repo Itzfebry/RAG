@@ -842,22 +842,6 @@ body:has(.chat-field[data-theme="dark"]) {
   opacity: 0.09;
 }
 
-/* Aset ilustrasi chat: stiker mengambang pelan, hanya transform. */
-.art-float {
-  animation: itz-art-float 6s ease-in-out infinite alternate;
-}
-.art-float-slow {
-  animation-duration: 9s;
-}
-@keyframes itz-art-float {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(0, -6px, 0);
-  }
-}
-
 /* Tema gelap: graphite hangat Claude, aksen clay sama. */
 .chat-field[data-theme="dark"] {
   --chat-grain: 0.06;
@@ -1057,8 +1041,7 @@ body:has(.chat-field[data-theme="dark"]) {
   .dot-grid::after {
     display: none;
   }
-  .aurora-blob,
-  .art-float {
+  .aurora-blob {
     animation: none;
   }
   /* Framer Motion: kunci state akhir tanpa berubah saat hydrasi. */

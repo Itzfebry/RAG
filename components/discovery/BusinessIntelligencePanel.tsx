@@ -34,7 +34,12 @@ const STATUS: Record<
   { label: string; short: string; dot: string; Icon: typeof Check }
 > = {
   confirmed: { label: "Terkonfirmasi", short: "Terisi", dot: "text-[var(--chat-ok)]", Icon: Check },
-  inferred: { label: "Perkiraan", short: "Perkiraan", dot: "text-[var(--chat-warn)]", Icon: Circle },
+  inferred: {
+    label: "Perkiraan",
+    short: "Perkiraan",
+    dot: "text-[var(--chat-warn)]",
+    Icon: Circle,
+  },
   needs_validation: {
     label: "Perlu cek",
     short: "Perlu cek",
@@ -68,25 +73,13 @@ function clone(state: DiscoveryState): DiscoveryState {
   return JSON.parse(JSON.stringify(state)) as DiscoveryState;
 }
 
-function Badge({ status, compact = false }: { status: DiscoveryStatus; compact?: boolean }) {
+/** Satu indikator status saja: ikon, tanpa teks yang mengulang. */
+function Badge({ status }: { status: DiscoveryStatus }) {
   const s = STATUS[status] ?? STATUS.unknown;
-  if (compact) {
-    const { Icon } = s;
-    return (
-      <span
-        title={s.label}
-        className={`inline-flex shrink-0 items-center gap-1 text-[10.5px] ${s.dot}`}
-      >
-        <Icon className="size-3" aria-hidden />
-        {s.short}
-      </span>
-    );
-  }
   const { Icon } = s;
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-[var(--chat-muted)]">
-      <Icon className={`size-3 ${s.dot}`} aria-hidden />
-      {s.label}
+    <span title={s.label} aria-label={s.label} className={`inline-flex shrink-0 ${s.dot}`}>
+      <Icon className="size-3" aria-hidden />
     </span>
   );
 }
@@ -219,7 +212,8 @@ function Hint({ text }: { text: string }) {
   );
 }
 
-/** Satu seksi berkas: bisa dibuka-tutup; ringkas secara default.
+/** Satu seksi berkas. Hanya satu seksi terbuka pada satu waktu (accordion);
+    membuka seksi lain otomatis menutup yang sebelumnya.
     `count` = jumlah isian terisi, dipakai untuk ringkasan & menandai seksi kosong. */
 function Section({
   index,
@@ -227,6 +221,8 @@ function Section({
   hint,
   aside,
   count,
+  open,
+  onToggle,
   children,
 }: {
   index: string;
@@ -234,16 +230,17 @@ function Section({
   hint?: string;
   aside?: React.ReactNode;
   count?: number;
+  open: boolean;
+  onToggle: () => void;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(index === "01");
   const empty = count === 0;
   return (
     <section className="border-t border-[var(--chat-line)]">
       <div className="flex items-center gap-2 px-4 py-2.5">
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
+          onClick={onToggle}
           aria-expanded={open}
           className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
         >
@@ -314,7 +311,7 @@ function ProfileRow({
             })
           }
         />
-        {shown && <Badge status={status} compact />}
+        {shown && <Badge status={status} />}
       </div>
     </div>
   );
@@ -474,6 +471,9 @@ export default function BusinessIntelligencePanel({
   className = "",
   onChange,
 }: Props) {
+  const [openSection, setOpenSection] = useState<string | null>("01");
+  const toggleSection = (id: string) => setOpenSection((current) => (current === id ? null : id));
+
   const stageIndex = state ? STAGES.findIndex((s) => s.key === state.discovery_stage) : -1;
   const stageLabel = stageIndex >= 0 ? STAGES[stageIndex].label : STAGES[0].label;
   const progress = stageIndex <= 0 ? 0 : (stageIndex / (STAGES.length - 1)) * 100;
@@ -565,6 +565,8 @@ export default function BusinessIntelligencePanel({
 
       <Section
         index="01"
+        open={openSection === "01"}
+        onToggle={() => toggleSection("01")}
         title="Profil bisnis"
         count={profileCount}
         hint="Identitas inti bisnis: nama, industri, model pendapatan, skala, produk/jasa, dan pelanggan yang dilayani."
@@ -627,6 +629,8 @@ export default function BusinessIntelligencePanel({
 
       <Section
         index="02"
+        open={openSection === "02"}
+        onToggle={() => toggleSection("02")}
         title="Tantangan"
         count={filled((state ?? EMPTY_STATE).business_challenges)}
         hint="Hambatan operasional yang Anda sebutkan, beserta bagian proses yang paling terasa dampaknya."
@@ -642,6 +646,8 @@ export default function BusinessIntelligencePanel({
 
       <Section
         index="03"
+        open={openSection === "03"}
+        onToggle={() => toggleSection("03")}
         title="Tujuan"
         count={filled((state ?? EMPTY_STATE).business_objectives)}
         hint="Hasil bisnis yang ingin dicapai, misalnya hemat waktu, naik omzet, atau mengurangi kesalahan manual."
@@ -654,6 +660,8 @@ export default function BusinessIntelligencePanel({
 
       <Section
         index="04"
+        open={openSection === "04"}
+        onToggle={() => toggleSection("04")}
         title="Alur &amp; sistem"
         count={filled([
           ...(state ?? EMPTY_STATE).current_workflows,
@@ -672,6 +680,8 @@ export default function BusinessIntelligencePanel({
 
       <Section
         index="05"
+        open={openSection === "05"}
+        onToggle={() => toggleSection("05")}
         title="Peluang solusi"
         count={filled((state ?? EMPTY_STATE).technology_opportunities)}
         hint="Titik perbaikan yang layak diotomasi atau disederhanakan, dari masalah dan tujuan yang sudah jelas."
@@ -683,7 +693,13 @@ export default function BusinessIntelligencePanel({
       </Section>
 
       {state && state.recommendations.length > 0 && (
-        <Section index="06" title="Rekomendasi" count={state.recommendations.length}>
+        <Section
+          index="06"
+          open={openSection === "06"}
+          onToggle={() => toggleSection("06")}
+          title="Rekomendasi"
+          count={state.recommendations.length}
+        >
           <div className="space-y-2">
             {state.recommendations.slice(0, 3).map((rec) => (
               <div key={rec.name} className="rounded-lg bg-[var(--chat-raised)]/60 p-2.5">
@@ -713,6 +729,8 @@ export default function BusinessIntelligencePanel({
       {state && state.open_questions.length > 0 && (
         <Section
           index={state.recommendations.length > 0 ? "07" : "06"}
+          open={openSection === (state.recommendations.length > 0 ? "07" : "06")}
+          onToggle={() => toggleSection(state.recommendations.length > 0 ? "07" : "06")}
           title="Perlu dikonfirmasi"
           count={state.open_questions.length}
         >
