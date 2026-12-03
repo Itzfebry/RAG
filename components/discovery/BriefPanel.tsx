@@ -13,6 +13,10 @@ interface Props {
   history: { role: "user" | "assistant"; content: string }[];
   /** Login terbukti saat ini. Unduh/salin brief hanya untuk pengguna login. */
   authenticated: boolean;
+  /** Slot yang masih kosong menurut panel; ditulis eksplisit di brief. */
+  unknownSlots?: string[];
+  /** Slot yang perlu dikonfirmasi (mis. klien menjawab "belum tahu"). */
+  needsConfirmationSlots?: string[];
 }
 
 type Channel = "whatsapp" | "email" | "other";
@@ -39,7 +43,7 @@ function slugify(text: string): string {
  * Penutup alur discovery: kontak diminta di sini (bukan di awal), lalu backend
  * merangkum transkrip menjadi brief terstruktur yang bisa diunduh.
  */
-export default function BriefPanel({ open, onClose, sessionId, history, authenticated }: Props) {
+export default function BriefPanel({ open, onClose, sessionId, history, authenticated, unknownSlots = [], needsConfirmationSlots = [] }: Props) {
   const [name, setName] = useState("");
   const [channel, setChannel] = useState<Channel>("whatsapp");
   const [contact, setContact] = useState("");
@@ -90,6 +94,8 @@ export default function BriefPanel({ open, onClose, sessionId, history, authenti
           contact_channel: channel,
           contact_value: contact.trim(),
           history: history.slice(-40),
+          unknown_slots: unknownSlots,
+          needs_confirmation_slots: needsConfirmationSlots,
         },
       });
       setResult(data);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowUp,
@@ -16,13 +17,14 @@ import {
   X,
 } from "lucide-react";
 import Markdown from "@/components/chat/markdown";
-import { AnimatedContent, BlurText, DotGrid, ShinyText } from "@/components/chat/react-bits";
+import { AnimatedContent, BlurText, DotGrid } from "@/components/chat/react-bits";
 import BriefPanel from "@/components/discovery/BriefPanel";
 import BusinessIntelligencePanel, {
   STAGES,
 } from "@/components/discovery/BusinessIntelligencePanel";
 import { aiStatus } from "@/lib/ai-status";
 import { apiErrorMessage, SERVER_UNAVAILABLE_MESSAGE } from "@/lib/fetch-api";
+import { revealCharCount } from "@/lib/reveal";
 import type { DiscoveryConfig, DiscoveryContextResult, DiscoveryState } from "@/lib/api-types";
 
 /* ── Konstanta & util ─────────────────────────────────────────────────── */
@@ -55,14 +57,33 @@ const STARTERS = [
   "Butuh sistem untuk tim lapangan yang sering bekerja di luar kantor.",
 ];
 
-/** Indikator streaming: label ITZ AI + titik berdenyut + tahap aktif. */
+/** Logo resmi ITZ — aset yang sama dengan favicon, tanpa aksen oranye. */
+function ITZMark({ size = 24, alt = "ITZ" }: { size?: number; alt?: string }) {
+  return (
+    <span
+      className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-[var(--chat-line)]"
+      style={{ width: size, height: size }}
+    >
+      <Image
+        src="/image/itz-logo.png"
+        alt={alt}
+        width={size}
+        height={size}
+        className="size-full object-contain"
+      />
+    </span>
+  );
+}
+
+/** Indikator streaming: logo ITZ + titik berdenyut + tahap aktif. */
 function ITZStreaming({ trace }: { trace?: string[] }) {
   const key = trace?.length ? trace[trace.length - 1] : "REQUEST_RECEIVED";
   const s = aiStatus(key);
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-2 text-[14px] font-medium text-[var(--chat-secondary)]">
-        <ShinyText text="ITZ AI" speed={3.5} />
+        <ITZMark size={20} alt="" />
+        <span>ITZ AI</span>
         <span className="flex items-center gap-1" aria-hidden>
           {[0, 1, 2].map((i) => (
             <span
@@ -157,6 +178,7 @@ export default function DiscoveryPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [revealingId, setRevealingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [config, setConfig] = useState<DiscoveryConfig | null>(null);
   const [briefOpen, setBriefOpen] = useState(false);
@@ -169,6 +191,8 @@ export default function DiscoveryPage() {
   const [atBottom, setAtBottom] = useState(true);
   const [theme, setTheme] = useState<Theme>("light");
 
+  const atBottomRef = useRef(true);
+  const autoScrollRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const messagesRef = useRef<Message[]>([]);
@@ -262,18 +286,24 @@ export default function DiscoveryPage() {
     }
   }, [discoveryState, sessionId]);
 
-  /* Auto-scroll hanya saat user masih di dasar; kalau ia scroll ke atas,
-     biarkan posisinya dan munculkan tombol "ke bawah". */
+  /* Posisi scroll dipantau lewat ref agar tidak memicu render tiap event. */
   useEffect(() => {
     const el = document.scrollingElement;
     if (!el) return;
-    const onScroll = () => setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 120);
+    const onScroll = () => {
+      const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+      atBottomRef.current = bottom;
+      setAtBottom(bottom);
+    };
+    onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  /* Auto-scroll HANYA setelah user mengirim pesan, dan hanya bila ia masih di
+     dasar. Riwayat yang dipulihkan saat load tidak boleh menggerakkan halaman. */
   useEffect(() => {
-    if (!atBottom) return;
+    if (!autoScrollRef.current || !atBottomRef.current) return;
     const el = document.scrollingElement;
     if (!el) return;
     // rAF: hindari memanggil smooth-scroll tiap token (jank saat streaming).
@@ -281,11 +311,12 @@ export default function DiscoveryPage() {
       el.scrollTo({ top: el.scrollHeight, behavior: loading ? "auto" : "smooth" }),
     );
     return () => cancelAnimationFrame(raf);
-  }, [messages, atBottom, loading]);
+  }, [messages, loading]);
 
   const scrollToBottom = () => {
     const el = document.scrollingElement;
     el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    atBottomRef.current = true;
     setAtBottom(true);
   };
 
@@ -333,12 +364,13 @@ export default function DiscoveryPage() {
 
   /* Balasan yang sedang ditulis: untuk caret streaming + menyembunyikan aksi. */
   const streamingId = useMemo(() => {
+    if (revealingId) return revealingId;
     if (!loading) return null;
     for (let i = messages.length - 1; i >= 0; i--) {
       if (messages[i].role === "assistant") return messages[i].id;
     }
     return null;
-  }, [messages, loading]);
+  }, [messages, loading, revealingId]);
 
   /* Ekstraksi konteks bisnis: satu panggilan model, dipanggil berkala. */
   const extractContext = useCallback(async () => {
@@ -367,13 +399,13 @@ export default function DiscoveryPage() {
 
   // Turn pertama langsung, lalu tiap 2 turn. Hindari satu LLM call per pesan.
   useEffect(() => {
-    if (loading || !sessionId) return;
+    if (loading || revealingId || !sessionId) return;
     const turn = turnCountRef.current;
     if (turn === 0 || extractedTurnRef.current === turn) return;
     if (!(turn === 1 || turn % 2 === 0)) return;
     extractedTurnRef.current = turn;
     void extractContext();
-  }, [loading, sessionId, extractContext]);
+  }, [loading, revealingId, sessionId, extractContext]);
 
   /* ── Kirim pesan (SSE) ─────────────────────────────────────────────── */
 
@@ -386,6 +418,9 @@ export default function DiscoveryPage() {
     }
 
     turnCountRef.current += 1;
+    autoScrollRef.current = true;
+    atBottomRef.current = true;
+    setAtBottom(true);
     setError(null);
     setInput("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
@@ -401,6 +436,7 @@ export default function DiscoveryPage() {
     const base = [...(baseOverride ?? messages), userMsg];
     setMessages([...base, assistantMsg]);
     setLoading(true);
+    setRevealingId(assistantMsg.id);
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -421,6 +457,33 @@ export default function DiscoveryPage() {
             : m,
         ),
       );
+
+    /* Ungkap teks bertahap: backend kadang mengirim seluruh jawaban sekaligus,
+       jadi tampilan diketik sendiri agar terasa mengalir (min ~2 detik). */
+    const reveal = { full: "", shown: 0, done: false, raf: 0, start: 0 };
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const step = () => {
+      reveal.raf = 0;
+      const now = performance.now();
+      if (!reveal.start) reveal.start = now;
+      const total = reveal.full.length;
+      const target = reduceMotion ? total : revealCharCount(total, now - reveal.start);
+      if (target > reveal.shown) {
+        reveal.shown = target;
+        patchAssistant({ content: reveal.full.slice(0, target) });
+      }
+      if (!(reveal.done && reveal.shown >= total)) {
+        reveal.raf = requestAnimationFrame(step);
+      } else {
+        setRevealingId((cur) => (cur === assistantMsg.id ? null : cur));
+      }
+    };
+    const pushContent = (chunk: string) => {
+      reveal.full += chunk;
+      if (!reveal.raf) reveal.raf = requestAnimationFrame(step);
+    };
 
     try {
       const res = await fetch("/api/python/chat", {
@@ -455,7 +518,6 @@ export default function DiscoveryPage() {
       const reader = res.body?.getReader();
       if (!reader) throw new Error("Koneksi streaming tidak tersedia.");
       const decoder = new TextDecoder();
-      let acc = "";
       let buf = "";
 
       const handleFrame = (line: string) => {
@@ -467,10 +529,7 @@ export default function DiscoveryPage() {
           if (typeof p.status === "string" && p.status) pushStatus(p.status);
           if (Array.isArray(p.suggestions) && p.suggestions.length)
             patchAssistant({ suggestions: p.suggestions as string[] });
-          if (typeof p.content === "string" && p.content) {
-            acc += p.content;
-            patchAssistant({ content: acc });
-          }
+          if (typeof p.content === "string" && p.content) pushContent(p.content);
           if (p.error) setError(String(p.error));
         } catch {
           /* frame tidak lengkap: diabaikan, akan diulang di buffer berikut */
@@ -495,10 +554,17 @@ export default function DiscoveryPage() {
         patchAssistant({ content: "" });
       }
     } finally {
+      reveal.done = true;
       abortRef.current = null;
       setLoading(false);
-      // Buang balon asisten kosong bila gagal total.
-      setMessages((prev) => prev.filter((m) => !(m.id === assistantMsg.id && !m.content)));
+      // Bila tidak ada teks sama sekali, tidak ada animasi yang berjalan untuk
+      // membersihkan status reveal.
+      if (!reveal.full) setRevealingId((cur) => (cur === assistantMsg.id ? null : cur));
+      // Buang balon asisten kosong hanya bila tidak ada teks sama sekali.
+      // Teks yang masih dianimasikan (belum tampil) tetap disimpan.
+      setMessages((prev) =>
+        prev.filter((m) => !(m.id === assistantMsg.id && !m.content && !reveal.full)),
+      );
       void loadConfig(sessionId);
     }
   };
@@ -507,6 +573,9 @@ export default function DiscoveryPage() {
     abortRef.current?.abort();
     setMessages([]);
     setError(null);
+    setRevealingId(null);
+    autoScrollRef.current = false;
+    atBottomRef.current = true;
     turnCountRef.current = 0;
     extractedTurnRef.current = -1;
     setDiscoveryState(null);
@@ -605,7 +674,7 @@ export default function DiscoveryPage() {
         </div>
       </header>
 
-      <div className="mx-auto flex max-w-[1120px] gap-8 px-5 pb-8 pt-6 sm:px-6 lg:mr-[41px] xl:mx-auto">
+      <div className="relative z-10 mx-auto flex max-w-[1120px] gap-8 px-5 pb-8 pt-6 sm:px-6 lg:mr-[41px] xl:mx-auto">
         {/* Kolom percakapan */}
         <main className="flex min-h-[calc(100dvh-7rem)] min-w-0 flex-1 flex-col">
           {messages.length === 0 ? (
@@ -692,10 +761,10 @@ export default function DiscoveryPage() {
                     aria-busy={m.id === streamingId}
                   >
                     <div className="mb-2 flex items-center gap-2">
-                      <span className="grid size-6 shrink-0 place-items-center rounded-md border border-[var(--chat-accent)]/30 bg-[var(--chat-accent)]/10 text-[10px] font-semibold tracking-tight text-[var(--chat-accent-ink)]">
-                        ITZ
+                      <ITZMark size={24} />
+                      <span className="text-[11.5px] text-[var(--chat-muted)]">
+                        ITZ AI | Konsultan
                       </span>
-                      <span className="text-[11.5px] text-[var(--chat-muted)]">Konsultan</span>
                     </div>
                     {m.content ? (
                       <div
@@ -997,6 +1066,8 @@ export default function DiscoveryPage() {
         sessionId={sessionId}
         history={history}
         authenticated={authed}
+        unknownSlots={discoveryState?.gate?.missing ?? []}
+        needsConfirmationSlots={discoveryState?.gate?.needs_confirmation ?? []}
       />
     </div>
   );

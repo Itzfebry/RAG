@@ -180,6 +180,30 @@ export interface DiscoveryState {
   recommendations: DiscoveryRecommendation[];
   open_questions: string[];
   discovery_stage: DiscoveryStage;
+  /** Slot wajib + statusnya, dihitung server-side. */
+  slots?: Record<string, DiscoverySlot>;
+  /** Gerbang "siap asesmen" berbasis slot (bukan jumlah giliran). */
+  gate?: DiscoveryGate;
+  /** Kebutuhan baru yang memicu analisis ulang. */
+  scope_change?: { required: boolean; reasons: string[] };
+}
+
+export interface DiscoverySlot {
+  key: string;
+  label: string;
+  value: string;
+  status: "filled" | "unknown" | "needs_confirmation";
+  reason: string;
+  acknowledged_unknown: boolean;
+}
+
+export interface DiscoveryGate {
+  ready: boolean;
+  missing: string[];
+  needs_confirmation: string[];
+  next_slot: string;
+  /** Alasan gate ditutup karena kebutuhan baru (perlu analisis ulang). */
+  reasons?: string[];
 }
 
 /** `POST /api/discovery/context`. */

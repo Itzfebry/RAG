@@ -720,6 +720,8 @@ details[open] > .js-faq-body {
 
 /* Chat: meja kerja gaya Claude. Ivory hangat + satu aksen clay, tanpa wash warna. */
 .chat-field {
+  position: relative;
+  --chat-grain: 0.045;
   --chat-bg: #faf9f5;
   --chat-card: #ffffff;
   --chat-raised: #f0eee6;
@@ -735,15 +737,70 @@ details[open] > .js-faq-body {
   --chat-ok: #047857;
   --chat-warn: #b45309;
   --chat-info: #0369a1;
-  background: var(--chat-bg);
+  background-color: var(--chat-bg);
+  background-image:
+    radial-gradient(
+      70rem 28rem at 50% -12rem,
+      color-mix(in srgb, var(--chat-accent) 5%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(180deg, #fcfbf8 0%, var(--chat-bg) 32%);
   color: var(--chat-text);
   transition:
     background-color 0.3s ease,
     color 0.3s ease;
 }
 
+/* Chat punya tema sendiri: jangan biarkan body hitam dari tema global tampil
+   lewat overscroll atau celah di sekitar composer. */
+body:has(.chat-field) {
+  background: #faf9f5;
+}
+body:has(.chat-field[data-theme="dark"]) {
+  background: #262624;
+}
+
+/* Noise kertas statis: tekstur tipis tanpa request gambar, tidak ikut scroll. */
+.chat-field::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--chat-grain);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+/* Satu glow clay statis bernapas sangat lambat; hanya transform/opacity. */
+.chat-field::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle 420px at 84% 16%,
+    color-mix(in srgb, var(--chat-accent) 8%, transparent),
+    transparent 72%
+  );
+  animation: itz-glow 18s ease-in-out infinite;
+}
+@keyframes itz-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
 /* Tema gelap: graphite hangat Claude, aksen clay sama. */
 .chat-field[data-theme="dark"] {
+  --chat-grain: 0.06;
   --chat-bg: #262624;
   --chat-card: #30302e;
   --chat-raised: #3a3a38;
@@ -759,6 +816,13 @@ details[open] > .js-faq-body {
   --chat-ok: #34d399;
   --chat-warn: #fbbf24;
   --chat-info: #38bdf8;
+  background-image:
+    radial-gradient(
+      60rem 24rem at 50% -10rem,
+      color-mix(in srgb, var(--chat-accent) 4%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(180deg, #2b2a28 0%, var(--chat-bg) 34%);
 }
 
 /* Prose pada tema gelap: warna teks dibalik, aksen tetap lewat token. */
@@ -880,12 +944,14 @@ details[open] > .js-faq-body {
 .dot-grid {
   position: absolute;
   inset: 0;
+  z-index: 0;
   pointer-events: none;
+  opacity: 0.5;
   background-image: radial-gradient(circle, var(--chat-line) 1px, transparent 1.4px);
   background-size: 22px 22px;
   background-position: center;
-  -webkit-mask-image: radial-gradient(ellipse 72% 62% at 50% 42%, #000 18%, transparent 72%);
-  mask-image: radial-gradient(ellipse 72% 62% at 50% 42%, #000 18%, transparent 72%);
+  -webkit-mask-image: radial-gradient(ellipse 60% 45% at 50% 22%, #000 15%, transparent 70%);
+  mask-image: radial-gradient(ellipse 60% 45% at 50% 22%, #000 15%, transparent 70%);
 }
 .dot-grid::after {
   content: "";
@@ -900,6 +966,21 @@ details[open] > .js-faq-body {
   );
 }
 
+/* Layar kecil: teks lebih lega tanpa pola/glow; hemat paint. */
+@media (max-width: 640px) {
+  .dot-grid,
+  .chat-field::after {
+    display: none;
+  }
+}
+
+/* Sorot kursor hanya pada perangkat pointer presisi. */
+@media (hover: none) {
+  .dot-grid::after {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .shiny-text {
     animation: none;
@@ -907,7 +988,8 @@ details[open] > .js-faq-body {
     color: var(--chat-secondary);
     -webkit-text-fill-color: currentColor;
   }
-  .dot-grid::after {
+  .dot-grid::after,
+  .chat-field::after {
     display: none;
   }
 }

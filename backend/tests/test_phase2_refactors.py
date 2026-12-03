@@ -275,12 +275,12 @@ def test_discovery_prompt_is_consultant_core():
 
     prompt = _build_discovery_prompt({"name": "ITZ"}, "")
     for phrase in (
-        "Peran dan satu tujuan",
-        "memahami bisnis klien lebih dulu",
+        "Kebutuhan dulu, teknis belakangan",
+        "memahami kebutuhan klien lebih dulu",
         "scope guard",
-        "satu sudut pandang atau arahan",
-        "mengarang fakta tentang bisnis klien",
-        "brief proyek",
+        "4-8 kalimat",
+        "Jangan mengarang",
+        "brief yang akurat",
         "Layanan resmi ITZ",
     ):
         assert phrase in prompt, phrase
@@ -326,6 +326,12 @@ def test_clean_chunk_strips_think_and_normalizes_dashes():
     assert _clean_chunk("a\u2014b") == "a, b"
     assert _clean_chunk("a\u2013b") == "a-b"
     assert _clean_chunk("a\u2212 3") == "a- 3"
+    # spasi non-standar & tanda tanya berulang dirapikan
+    assert _clean_chunk("a\u00a0b\u202fc") == "a b c"
+    assert _clean_chunk("ini? ??") == "ini?"
+    # kalimat menempel setelah ")" atau "!" diberi spasi
+    assert _clean_chunk("efisien.)Untuk") == "efisien.) Untuk"
+    assert _clean_chunk("Selesai!Lanjut") == "Selesai! Lanjut"
     # preamble reasoning dibuang
     assert _clean_chunk("Analyze User Input: x") == ""
     assert _clean_chunk("Formulate Response y") == ""

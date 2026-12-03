@@ -216,6 +216,12 @@ def _clean_chunk(text: str) -> str:
     # Tanda hubung Unicode (U+2010, U+2011, U+2012, U+2212) juga dinormalisasi.
     for ch in ("\u2010", "\u2011", "\u2012", "\u2212"):
         text = text.replace(ch, "-")
+    # Spasi non-standar dari model (NBSP / narrow no-break) -> spasi biasa.
+    text = text.replace("\u00a0", " ").replace("\u202f", " ")
+    text = normalize_question_marks(text)
+    # Model kadang menempelkan kalimat baru tanpa spasi setelah ")" / "!" / "?".
+    text = re.sub(r"\)(?=[A-Z])", ") ", text)
+    text = re.sub(r"([!?])(?=[A-Z])", r"\1 ", text)
     return text.replace("\u2014", ", ").replace("\u2013", "-")
 
 
@@ -412,13 +418,15 @@ try:
     from backend.core.logging_config import get_logger
     from backend.database.db import DatabaseService
     from backend.knowledge.context_builder import build_system_prompt
+    from backend.knowledge.discovery_slots import QuestionTailGuard, normalize_question_marks
     from backend.knowledge.document_context import build_document_context
 except ImportError:
     from config.config import settings
     from core.logging_config import get_logger  # type: ignore
     from database.db import DatabaseService
     from knowledge.context_builder import build_system_prompt
-    from knowledge.document_context import build_document_context
+    from knowledge.discovery_slots import QuestionTailGuard, normalize_question_marks  # type: ignore
+    from knowledge.document_context import build_document_context  # type: ignore
 
 logger = get_logger(__name__)
 
@@ -560,6 +568,9 @@ class AgentOrchestrator:
         last_error = None
         answer_parts: list[str] = []
         pending_done: str | None = None
+        # Jaring pengaman deterministik mode discovery: hanya satu pertanyaan
+        # per giliran + kalimat asumsi untuk angka perkiraan.
+        answer_guard = QuestionTailGuard() if prompt_mode == "discovery" else None
 
         for current_model in runtime["models_to_try"]:
             partial = False  # konten sudah terkirim ke client sebelum exception?
@@ -585,11 +596,17 @@ class AgentOrchestrator:
                         continue
                     try:
                         _obj = json.loads(event.removeprefix("data: "))
-                        if "content" in _obj:
-                            partial = True
-                            answer_parts.append(str(_obj.get("content") or ""))
                     except (ValueError, TypeError):
-                        pass
+                        _obj = None
+                    if isinstance(_obj, dict) and "content" in _obj:
+                        partial = True
+                        text = str(_obj.get("content") or "")
+                        answer_parts.append(text)
+                        if answer_guard is not None:
+                            safe = answer_guard.feed(text)
+                            if not safe:
+                                continue
+                            event = _emit({"content": safe})
                     yield event
                 success = True
                 break  # Exit loop if stream completed successfully
@@ -613,6 +630,12 @@ class AgentOrchestrator:
             yield _emit({"error": "Semua model AI gagal menjawab. Coba lagi beberapa saat."})
             yield "data: [DONE]\n\n"
             return
+
+        # Lepas pertanyaan yang ditahan guard (satu-satunya) + kalimat asumsi.
+        if answer_guard is not None:
+            flushed = answer_guard.flush()
+            if flushed:
+                yield _emit({"content": flushed})
 
         # Saran lanjutan (best-effort) - diemit sebelum [DONE]. Mode discovery
         # memakai chip lokal (tanpa LLM kedua) supaya tidak menambah latensi.

@@ -31,14 +31,18 @@ def test_discovery_prompt_uses_consultant_core_and_hides_internal_jargon():
 
     for phrase in (
         "konsultan bisnis dan teknologi",
-        "Layanan resmi ITZ AI",
+        "Kebutuhan dulu, teknis belakangan",
+        "3 sampai 5 contoh keluhan",
         "scope guard",
         "tolak dengan satu kalimat ramah",
-        "Aplikasi web",
-        "Chatbot dan knowledge base (RAG)",
-        "Dilarang menyebut angka",
-        "mengarang fakta tentang bisnis klien",
-        "brief proyek",
+        "Contoh keluhan per industri",
+        "Contoh percakapan",
+        "Eskalasi ke manusia",
+        "Keamanan data",
+        "Siap asesmen",
+        "Layanan resmi ITZ AI",
+        "mengarang klien lain",
+        "brief yang akurat",
     ):
         assert phrase in prompt, phrase
     assert "{brand}" not in prompt
@@ -171,7 +175,11 @@ def test_brief_markdown_has_sections_and_disclaimer():
     assert "Toko Melati" in md
     assert "**WhatsApp API** - balas otomatis" in md
     assert "Rp10-20jt · 3-4 minggu" in md
-    assert "1. Diskusi teknis" in md
+    assert "## Keluhan dan tantangan" in md
+    assert "## Peluang solusi (awal, belum final)" in md
+    assert "## Asumsi" in md
+    assert "## Perlu dikonfirmasi" in md
+    assert "## Belum diketahui" in md
     assert "bukan penawaran resmi" in md
 
 

@@ -25,6 +25,11 @@ try:
     from backend.api.admin import get_current_admin
     from backend.core.logging_config import get_logger
     from backend.database.db import DatabaseService
+    from backend.knowledge.discovery_slots import (
+        assessment_gate,
+        derive_slots,
+        detect_scope_change,
+    )
     from backend.security.discovery_guard import (
         discovery_limits,
         is_authenticated,
@@ -35,6 +40,11 @@ except ImportError:
     from agent.agent import AgentOrchestrator  # type: ignore
     from core.logging_config import get_logger  # type: ignore
     from database.db import DatabaseService  # type: ignore
+    from knowledge.discovery_slots import (  # type: ignore
+        assessment_gate,
+        derive_slots,
+        detect_scope_change,
+    )
     from security.discovery_guard import (  # type: ignore
         discovery_limits,
         is_authenticated,
@@ -73,6 +83,11 @@ class BriefRequest(BaseModel):
     contact_value: str = Field(min_length=3, max_length=200)
     history: list[HistoryMessage] | None = Field(default=None, max_length=40)
     last_message: str | None = Field(default=None, max_length=4000)
+    # Slot yang tercatat belum diketahui dari panel (server-derived di client).
+    # Dipakai agar brief menyebut apa yang belum ada, bukan menebak.
+    unknown_slots: list[str] | None = Field(default=None, max_length=20)
+    # Slot yang sudah disentuh tetapi masih perlu dikonfirmasi (mis. "belum tahu").
+    needs_confirmation_slots: list[str] | None = Field(default=None, max_length=20)
 
 
 class BriefPatch(BaseModel):
@@ -150,15 +165,20 @@ def _normalize_brief(raw: dict[str, Any]) -> dict[str, Any]:
             )
         if len(metrics) >= 6:
             break
+    title = _clean(raw.get("project_title"), 120)
     return {
-        "project_title": _clean(raw.get("project_title"), 120) or "Proyek baru",
+        "project_title": title if title.casefold() not in _UNKNOWN_TITLE else "Proyek baru",
+        # Format v2: delapan bagian brief.
+        "profile": _clean_list(raw.get("profile"), max_items=8),
         "problem": _clean(raw.get("problem"), 900),
+        "challenges": _clean_list(raw.get("challenges"), max_items=8),
         "goals": _clean_list(raw.get("goals")),
         "current_stack": _clean_list(raw.get("current_stack")),
         "data_available": _clean_list(raw.get("data_available")),
         "recommended_solution": _clean(raw.get("recommended_solution"), 1200),
         "integrations": integrations,
         "suggested_scope": _clean_list(raw.get("suggested_scope")),
+        "opportunities": _clean_list(raw.get("opportunities"), max_items=8),
         "estimate": {
             "range": _clean(estimate.get("range"), 160),
             "timeline": _clean(estimate.get("timeline"), 120),
@@ -166,10 +186,46 @@ def _normalize_brief(raw: dict[str, Any]) -> dict[str, Any]:
         },
         "success_metrics": metrics,
         "assumptions": _clean_list(raw.get("assumptions"), max_items=6),
+        "needs_confirmation": _clean_list(raw.get("needs_confirmation"), max_items=8),
         "out_of_scope": _clean_list(raw.get("out_of_scope"), max_items=6),
         "risks": _clean_list(raw.get("risks")),
         "next_steps": _clean_list(raw.get("next_steps")),
+        "unknowns": _clean_list(raw.get("unknowns"), max_items=12, item_limit=120),
     }
+
+
+_UNKNOWN_TITLE = {"unknown", "tidak diketahui", "n/a", "none", "-"}
+
+
+def _sanitize_estimate(brief: dict[str, Any], transcript: str) -> dict[str, Any]:
+    """Buang estimasi yang angkanya tidak pernah disebut klien.
+
+    Model cenderung mengarang harga/durasi. Angka hanya dipertahankan bila
+    benar-benar muncul di ucapan klien (mis. anggaran yang disebut sendiri).
+    """
+    client_text = "\n".join(
+        line.split(":", 1)[1]
+        for line in str(transcript or "").splitlines()
+        if line.lower().startswith("klien:")
+    )
+    estimate = brief.get("estimate") if isinstance(brief.get("estimate"), dict) else {}
+
+    def supported(value: str) -> bool:
+        numbers = [n.rstrip(".,") for n in re.findall(r"\d[\d.,]*", str(value or ""))]
+        return bool(numbers) and all(number in client_text for number in numbers)
+
+    kept: dict[str, str] = {}
+    for key in ("range", "timeline"):
+        value = str(estimate.get(key) or "")
+        if value and supported(value):
+            kept[key] = value
+        else:
+            kept[key] = ""
+    kept["note"] = str(estimate.get("note") or "")
+    if not kept["range"] and not kept["timeline"]:
+        kept["note"] = "Estimasi dan jadwal disusun tim ITZ setelah ruang lingkup disepakati."
+    brief["estimate"] = kept
+    return brief
 
 
 def _extract_json(text: str) -> dict[str, Any] | None:
@@ -345,8 +401,12 @@ def _compute_stage(state: dict[str, Any]) -> str:
     return "assessment_ready"
 
 
-def _normalize_discovery_state(raw: Any, previous: Any = None) -> dict[str, Any]:
-    """Paksa output model jadi state valid; gabung dengan state sebelumnya."""
+def _normalize_discovery_state(raw: Any, previous: Any = None, transcript: str = "") -> dict[str, Any]:
+    """Paksa output model jadi state valid; gabung dengan state sebelumnya.
+
+    `transcript` (opsional) dipakai untuk membaca slot yang hanya muncul di
+    ucapan klien (PIC, volume, anggaran, target, platform) tanpa menebak.
+    """
     raw = raw if isinstance(raw, dict) else {}
     prev = previous if isinstance(previous, dict) else {}
     raw_profile = raw.get("business_profile") if isinstance(raw.get("business_profile"), dict) else {}
@@ -377,6 +437,30 @@ def _normalize_discovery_state(raw: Any, previous: Any = None) -> dict[str, Any]
         questions = _clean_list(prev.get("open_questions"), max_items=8, item_limit=220)
     state["open_questions"] = questions
     state["discovery_stage"] = _compute_stage(state)
+
+    # Slot wajib: status deterministik dari state + ucapan klien. Gate "siap
+    # asesmen" hanya terbuka bila semua slot terisi atau tercatat perlu
+    # konfirmasi, bukan sekadar karena jumlah giliran.
+    previous_slots = prev.get("slots") if isinstance(prev.get("slots"), dict) else None
+    slots = derive_slots(state, transcript, previous_slots)
+    gate = assessment_gate(slots)
+    state["slots"] = slots
+    # Kebutuhan baru di tengah jalan membatalkan kesiapan dan memicu analisis
+    # ulang, bukan diam-diam menambah fitur ke kesimpulan lama.
+    scope = detect_scope_change(prev, state, transcript)
+    if scope["required"]:
+        gate["ready"] = False
+        gate["reasons"] = scope["reasons"]
+    state["gate"] = gate
+    state["scope_change"] = scope
+    prev_stage = str(prev.get("discovery_stage") or "")
+    if gate["ready"]:
+        state["discovery_stage"] = "assessment_ready"
+    elif state["discovery_stage"] == "assessment_ready" or (
+        scope["required"] and prev_stage == "assessment_ready"
+    ):
+        # Informasi mentah lengkap tetapi slot wajib masih bolong / berubah.
+        state["discovery_stage"] = "solution_exploration"
     return state
 
 
@@ -437,84 +521,86 @@ def _transcript_text(history: list[dict[str, str]], last_message: str | None) ->
 
 
 def _brief_to_markdown(brief: dict[str, Any], name: str, contact_channel: str, contact_value: str) -> str:
-    def bullets(items: list[str]) -> str:
-        return "\n".join(f"- {x}" for x in items) if items else "- (belum diisi)"
+    """Markdown brief mengikuti delapan bagian wajib v2."""
 
-    integrations = (
-        "\n".join(f"- **{i['name']}** - {i['why']}" if i.get("why") else f"- **{i['name']}**" for i in brief["integrations"])
-        or "- (belum diisi)"
+    def bullets(items: list[str], empty: str = "(belum diisi)") -> str:
+        return "\n".join(f"- {x}" for x in items) if items else f"- {empty}"
+
+    profile = list(brief.get("profile") or [])
+    profile.append(f"Kontak: {contact_channel} · {contact_value}")
+    challenges = ([brief["problem"]] if brief.get("problem") else []) + list(
+        brief.get("challenges") or []
     )
-    estimate = brief["estimate"]
+    systems = list(brief.get("current_stack") or []) + list(brief.get("data_available") or [])
+    opportunities = (
+        ([brief["recommended_solution"]] if brief.get("recommended_solution") else [])
+        + list(brief.get("opportunities") or [])
+        + list(brief.get("suggested_scope") or [])
+    )
+    integrations = [
+        f"**{i['name']}** - {i['why']}" if i.get("why") else f"**{i['name']}**"
+        for i in (brief.get("integrations") or [])
+    ]
+    opportunities += integrations
+
+    estimate = brief.get("estimate") or {}
     estimate_bits = [x for x in (estimate.get("range"), estimate.get("timeline")) if x]
-    estimate_line = " · ".join(estimate_bits) if estimate_bits else "Akan dikonfirmasi tim"
+    assumptions = list(brief.get("assumptions") or [])
+    if estimate_bits:
+        assumptions.append("Estimasi " + " · ".join(estimate_bits) + " (kisaran kasar, perlu konfirmasi).")
+    if estimate.get("note"):
+        assumptions.append(str(estimate["note"]))
 
-    def _metric_line(m: dict) -> str:
-        bits = [x for x in (m.get("baseline") or "belum diukur", m.get("target") or "perlu ditetapkan") if x]
-        line = f"- **{m['metric']}**: " + " -> ".join(bits)
-        if m.get("how_to_measure"):
-            line += f" (ukur: {m['how_to_measure']})"
-        return line
-
-    metrics_block = (
-        "\n".join(_metric_line(m) for m in brief["success_metrics"])
-        if brief["success_metrics"]
-        else "- (belum ada metrik yang disepakati)"
-    )
-    next_steps = "\n".join(f"{i + 1}. {x}" for i, x in enumerate(brief["next_steps"])) or "1. Konfirmasi lingkup dan jadwal."
+    unknowns = list(brief.get("unknowns") or [])
+    needs_confirmation = list(brief.get("needs_confirmation") or [])
 
     return (
         f"# Brief Proyek - {brief['project_title']}\n\n"
-        f"**Disiapkan untuk:** {name}  \n"
-        f"**Kontak:** {contact_channel} · {contact_value}\n\n"
-        "## Masalah\n"
-        f"{brief['problem'] or '(belum diisi)'}\n\n"
+        f"**Disiapkan untuk:** {name}\n\n"
+        "## Profil\n"
+        f"{bullets(profile)}\n\n"
+        "## Keluhan dan tantangan\n"
+        f"{bullets(challenges)}\n\n"
         "## Tujuan\n"
-        f"{bullets(brief['goals'])}\n\n"
-        "## Kondisi saat ini\n"
-        f"{bullets(brief['current_stack'])}\n\n"
-        "## Data yang tersedia\n"
-        f"{bullets(brief['data_available'])}\n\n"
-        "## Solusi yang disarankan\n"
-        f"{brief['recommended_solution'] or '(belum diisi)'}\n\n"
-        "## Integrasi\n"
-        f"{integrations}\n\n"
-        "## Lingkup awal\n"
-        f"{bullets(brief['suggested_scope'])}\n\n"
-        "## Ukuran keberhasilan\n"
-        f"{metrics_block}\n\n"
-        "## Estimasi\n"
-        f"{estimate_line}\n"
-        f"{estimate.get('note') or ''}\n\n"
+        f"{bullets(brief.get('goals') or [])}\n\n"
+        "## Sistem saat ini\n"
+        f"{bullets(systems)}\n\n"
+        "## Peluang solusi (awal, belum final)\n"
+        f"{bullets(opportunities)}\n\n"
         "## Asumsi\n"
-        f"{bullets(brief['assumptions'])}\n\n"
-        "## Di luar lingkup\n"
-        f"{bullets(brief['out_of_scope'])}\n\n"
-        "## Risiko & catatan\n"
-        f"{bullets(brief['risks'])}\n\n"
-        "## Langkah berikutnya\n"
-        f"{next_steps}\n\n"
-        "> Estimasi di atas bersifat kasar, bukan penawaran resmi. Tim akan mengonfirmasi setelah lingkup disepakati.\n"
+        f"{bullets(assumptions)}\n\n"
+        "## Perlu dikonfirmasi\n"
+        f"{bullets(needs_confirmation, 'Tidak ada; tim akan memeriksa saat kontak.')}\n\n"
+        "## Belum diketahui\n"
+        f"{bullets(unknowns, 'Tidak ada yang dicatat; tim akan memeriksa saat kontak.')}\n\n"
+        "> Brief ini hanya memuat data yang disebut klien atau ditandai sebagai asumsi. "
+        "Peluang solusi dan estimasi bersifat awal, bukan penawaran resmi.\n"
     )
 
 
 _BRIEF_SYSTEM_PROMPT = (
     "Kamu adalah analis proyek dari agensi pengembangan aplikasi web/mobile dan integrasi AI. "
     "Tugasmu merangkum transkrip sesi discovery menjadi brief proyek. "
-    "Balas HANYA dengan satu objek JSON valid, tanpa markdown, tanpa penjelasan. "
-    "Gunakan Bahasa Indonesia. Jangan mengarang angka atau komitmen yang tidak disebut klien; "
-    "untuk estimasi, tulis rentang kasar dan tandai bahwa itu perlu konfirmasi. "
-    "problem dan goals hanya dari ucapan klien: bila klien hanya menyebut ingin membangun sesuatu, "
-    "tulis problem sebagai kebutuhan ('ingin membuat aplikasi X'), jangan mengarang masalah operasional, "
-    "akar masalah, kerugian, atau risiko yang tidak disebut. "
+    "Balas HANYA dengan satu objek JSON valid, tanpa markdown, tanpa penjelasan. Gunakan Bahasa Indonesia. "
+    "Aturan wajib: masukkan HANYA data yang benar-benar disebut klien. Data yang tidak disebut "
+    "masukkan ke 'unknowns', jangan dikarang. Jangan menyebut klien lain, studi kasus, atau angka pengalaman. "
+    "Jangan memberi harga, durasi, atau tanggal pasti; estimasi hanya kisaran kasar dengan minimal dua asumsi "
+    "dan catatan bahwa angkanya dapat berubah. "
+    "problem dan challenges hanya dari ucapan klien: bila klien hanya menyebut ingin membangun sesuatu, "
+    "tulis sebagai kebutuhan ('ingin membuat aplikasi X'), jangan mengarang masalah operasional atau kerugian. "
+    "profile: identitas yang disebut klien (nama usaha, jenis usaha, skala). "
+    "opportunities: peluang solusi awal, belum final, dari masalah dan tujuan yang jelas. "
+    "needs_confirmation: hal yang perlu dikonfirmasi tim sebelum asesmen. "
     "success_metrics: baseline dan target hanya dari ucapan klien; yang belum disebut tulis "
-    "'belum ditetapkan' atau 'perlu ditetapkan', jangan dikarang. "
+    "'belum ditetapkan' atau 'perlu ditetapkan'. "
     "Skema JSON yang wajib dipakai: "
-    '{"project_title": str, "problem": str, "goals": [str], "current_stack": [str], '
-    '"data_available": [str], "recommended_solution": str, '
-    '"integrations": [{"name": str, "why": str}], "suggested_scope": [str], '
+    '{"project_title": str, "profile": [str], "problem": str, "challenges": [str], "goals": [str], '
+    '"current_stack": [str], "data_available": [str], "recommended_solution": str, '
+    '"integrations": [{"name": str, "why": str}], "suggested_scope": [str], "opportunities": [str], '
     '"estimate": {"range": str, "timeline": str, "note": str}, '
     '"success_metrics": [{"metric": str, "baseline": str, "target": str, "how_to_measure": str}], '
-    '"assumptions": [str], "out_of_scope": [str], "risks": [str], "next_steps": [str]}'
+    '"assumptions": [str], "needs_confirmation": [str], "out_of_scope": [str], "risks": [str], '
+    '"next_steps": [str], "unknowns": [str]}'
 )
 
 
@@ -548,7 +634,7 @@ async def _generate_brief(history: list[dict[str, str]], last_message: str | Non
             "risks": ["Brief ini dibuat otomatis tanpa ringkasan model - perlu ditinjau tim."],
             "next_steps": ["Tinjau brief bersama tim", "Konfirmasi lingkup dan jadwal"],
         }
-    return _normalize_brief(parsed)
+    return _sanitize_estimate(_normalize_brief(parsed), transcript)
 
 
 def _owner_email() -> str:
@@ -629,6 +715,19 @@ async def save_brief(payload: BriefRequest, request: Request, background: Backgr
 
     history = [m.model_dump() for m in payload.history] if payload.history else []
     brief = await _generate_brief(history, payload.last_message)
+    # Slot yang belum terisi dari panel ditambahkan apa adanya; tidak menebak.
+    extra_unknowns = [_clean(x, 120) for x in (payload.unknown_slots or []) if _clean(x, 120)]
+    if extra_unknowns:
+        brief["unknowns"] = list(dict.fromkeys([*(brief.get("unknowns") or []), *extra_unknowns]))
+    pending = [
+        _clean(x, 120)
+        for x in (payload.needs_confirmation_slots or [])
+        if _clean(x, 120)
+    ]
+    if pending:
+        brief["needs_confirmation"] = list(
+            dict.fromkeys([*(brief.get("needs_confirmation") or []), *pending])
+        )
     markdown = _brief_to_markdown(brief, payload.name.strip(), payload.contact_channel, payload.contact_value.strip())
 
     transcript = ([*history, {"role": "user", "content": payload.last_message}] if payload.last_message else history)[-40:]
@@ -690,7 +789,7 @@ async def extract_context(payload: ContextRequest, request: Request):
     )
     history = [m.model_dump() for m in payload.history]
     raw = await _extract_discovery_state(history)
-    state = _normalize_discovery_state(raw or {}, payload.previous)
+    state = _normalize_discovery_state(raw or {}, payload.previous, _transcript_text(history, None))
     logger.info(
         "[discovery] context stage=%s challenges=%s session=%s",
         state["discovery_stage"],

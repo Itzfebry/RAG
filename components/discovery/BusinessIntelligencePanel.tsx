@@ -478,6 +478,9 @@ export default function BusinessIntelligencePanel({
   const stageLabel = stageIndex >= 0 ? STAGES[stageIndex].label : STAGES[0].label;
   const progress = stageIndex <= 0 ? 0 : (stageIndex / (STAGES.length - 1)) * 100;
   const profile = (state ?? EMPTY_STATE).business_profile;
+  const gate = state?.gate;
+  const slotList = state?.slots ? Object.values(state.slots) : [];
+  const filledSlots = slotList.filter((s) => s.status === "filled").length;
   const filled = (items: DiscoveryItem[]) => items.filter((i) => i.value.trim()).length;
   const profileCount = [
     profile.business_name.value,
@@ -526,6 +529,39 @@ export default function BusinessIntelligencePanel({
           />
         </div>
       </div>
+
+      {gate && (
+        <div className="mx-4 mb-3 rounded-lg border border-[var(--chat-line)] bg-[var(--chat-raised)]/50 px-3 py-2">
+          <div className="flex items-center justify-between gap-2 text-[11.5px]">
+            <span className="inline-flex items-center gap-1.5 text-[var(--chat-secondary)]">
+              <span
+                className={`size-1.5 rounded-full ${
+                  gate.ready ? "bg-[var(--chat-ok)]" : "bg-[var(--chat-warn)]"
+                }`}
+              />
+              {gate.ready ? "Siap asesmen" : "Belum siap asesmen"}
+            </span>
+            <span className="font-mono text-[10.5px] tabular-nums text-[var(--chat-muted)]">
+              {filledSlots}/{slotList.length} slot
+            </span>
+          </div>
+          {!gate.ready && gate.missing.length > 0 && (
+            <p className="mt-1 text-[11px] leading-[1.5] text-[var(--chat-muted)]">
+              Belum diisi: {gate.missing.join(" · ")}
+            </p>
+          )}
+          {gate.needs_confirmation.length > 0 && (
+            <p className="mt-1 text-[11px] leading-[1.5] text-[var(--chat-muted)]">
+              Perlu konfirmasi: {gate.needs_confirmation.join(" · ")}
+            </p>
+          )}
+          {!gate.ready && gate.reasons && gate.reasons.length > 0 && (
+            <p className="mt-1 text-[11px] leading-[1.5] text-[var(--chat-muted)]">
+              Perlu analisis ulang: {gate.reasons.join(" · ")}
+            </p>
+          )}
+        </div>
+      )}
 
       <Section
         index="01"
