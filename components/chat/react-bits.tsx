@@ -77,7 +77,7 @@ export function ShinyText({
   );
 }
 
-/** DotGrid — kisi titik dengan sorot ember yang mengikuti kursor. */
+/** DotGrid - kisi titik dengan sorot clay yang mengikuti kursor. */
 export function DotGrid({ className = "" }: { className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();

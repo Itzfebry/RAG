@@ -205,7 +205,7 @@
 }
 .prose-itz :where(hr) {
   border: 0;
-  border-top: 1px solid rgba(30, 26, 21, 0.12);
+  border-top: 1px solid rgba(31, 30, 29, 0.12);
   margin: 1.6em 0;
 }
 .prose-itz :where(img) {
@@ -225,26 +225,26 @@
 .prose-itz :where(blockquote) {
   border-left: 2px solid var(--chat-accent);
   padding-left: 1.1em;
-  color: rgb(85 80 74);
+  color: rgb(61 61 58);
   font-style: normal;
   margin: 1em 0;
-  background: rgba(200, 132, 28, 0.07);
+  background: rgba(217, 119, 87, 0.09);
   border-radius: 0 10px 10px 0;
   padding-top: 0.6em;
   padding-bottom: 0.6em;
   padding-right: 0.9em;
 }
 .prose-itz :where(:not(pre) > code) {
-  background: rgba(30, 26, 21, 0.05);
-  border: 1px solid rgba(30, 26, 21, 0.08);
+  background: rgba(31, 30, 29, 0.05);
+  border: 1px solid rgba(31, 30, 29, 0.08);
   border-radius: 5px;
   padding: 1px 5px;
   font-size: 0.88em;
-  color: rgb(122 74 18);
+  color: rgb(150 68 36);
 }
 .prose-itz :where(pre) {
-  border: 1px solid rgba(30, 26, 21, 0.1);
-  background: #f4f1ea;
+  border: 1px solid rgba(31, 30, 29, 0.1);
+  background: #f0eee6;
   border-radius: 12px;
   overflow-x: auto;
   margin-top: 1.2em;
@@ -265,7 +265,7 @@
   padding: 0 !important;
   font-size: 13.5px;
   line-height: 1.65;
-  color: rgb(45 40 34);
+  color: rgb(38 38 36);
   display: block;
 }
 /* Code syntax colors */
@@ -293,29 +293,29 @@
   border-spacing: 0;
   overflow: hidden;
   border-radius: 12px;
-  border: 1px solid rgba(30, 26, 21, 0.1);
+  border: 1px solid rgba(31, 30, 29, 0.1);
   width: 100%;
   margin: 1em 0;
 }
 .prose-itz :where(th) {
-  background: rgba(30, 26, 21, 0.04);
+  background: rgba(31, 30, 29, 0.04);
   font-weight: 600;
   font-size: 13px;
   letter-spacing: 0;
   color: rgb(32 29 25);
   padding: 10px 12px;
-  border-bottom: 1px solid rgba(30, 26, 21, 0.1);
+  border-bottom: 1px solid rgba(31, 30, 29, 0.1);
 }
 .prose-itz :where(td) {
   padding: 10px 12px;
-  border-bottom: 1px solid rgba(30, 26, 21, 0.07);
+  border-bottom: 1px solid rgba(31, 30, 29, 0.07);
   font-size: 13.5px;
 }
 .prose-itz :where(tr:last-child td) {
   border-bottom: 0;
 }
 .prose-itz :where(tbody tr:hover td) {
-  background: rgba(30, 26, 21, 0.03);
+  background: rgba(31, 30, 29, 0.03);
 }
 
 /* Caret berkedip di ekor jawaban yang sedang streaming. */
@@ -718,17 +718,17 @@ details[open] > .js-faq-body {
     linear-gradient(180deg, var(--obsidian-0), #07080d 45%, var(--obsidian-1));
 }
 
-/* Chat: meja kerja terang. Ramp warm paper, satu aksen ember, tanpa wash warna. */
+/* Chat: meja kerja gaya Claude. Ivory hangat + satu aksen clay, tanpa wash warna. */
 .chat-field {
-  --chat-bg: #faf8f4;
+  --chat-bg: #faf9f5;
   --chat-card: #ffffff;
-  --chat-raised: #f2efe9;
-  --chat-line: rgba(30, 26, 21, 0.11);
-  --chat-text: #201d19;
-  --chat-secondary: #55504a;
-  --chat-muted: #6f6a61;
-  --chat-accent: #c8841c;
-  --chat-accent-ink: #8a540c;
+  --chat-raised: #f0eee6;
+  --chat-line: rgba(31, 30, 29, 0.1);
+  --chat-text: #1f1e1d;
+  --chat-secondary: #3d3d3a;
+  --chat-muted: #6b6b66;
+  --chat-accent: #d97757;
+  --chat-accent-ink: #a9471f;
   --chat-danger: #b42318;
   --chat-danger-bg: rgba(180, 35, 24, 0.07);
   --chat-danger-line: rgba(180, 35, 24, 0.25);
@@ -742,17 +742,17 @@ details[open] > .js-faq-body {
     color 0.3s ease;
 }
 
-/* Tema gelap: warm graphite yang sama, aksen ember dinaikkan agar terbaca. */
+/* Tema gelap: graphite hangat Claude, aksen clay sama. */
 .chat-field[data-theme="dark"] {
-  --chat-bg: #161513;
-  --chat-card: #1c1a18;
-  --chat-raised: #262421;
-  --chat-line: rgba(239, 233, 222, 0.09);
-  --chat-text: #efe9de;
-  --chat-secondary: #b3ab9f;
-  --chat-muted: #9a9388;
-  --chat-accent: #e0a34a;
-  --chat-accent-ink: #e8b45f;
+  --chat-bg: #262624;
+  --chat-card: #30302e;
+  --chat-raised: #3a3a38;
+  --chat-line: rgba(250, 249, 245, 0.1);
+  --chat-text: #f5f4ef;
+  --chat-secondary: #c2c0b6;
+  --chat-muted: #a5a29a;
+  --chat-accent: #d97757;
+  --chat-accent-ink: #e09274;
   --chat-danger: #fca5a5;
   --chat-danger-bg: rgba(248, 113, 113, 0.12);
   --chat-danger-line: rgba(248, 113, 113, 0.3);
@@ -764,26 +764,26 @@ details[open] > .js-faq-body {
 /* Prose pada tema gelap: warna teks dibalik, aksen tetap lewat token. */
 .chat-field[data-theme="dark"] .prose-itz :where(h2),
 .chat-field[data-theme="dark"] .prose-itz :where(strong) {
-  color: rgb(245 239 229);
+  color: rgb(245 244 239);
 }
 .chat-field[data-theme="dark"] .prose-itz :where(hr) {
-  border-top-color: rgba(239, 233, 222, 0.1);
+  border-top-color: rgba(245, 244, 239, 0.1);
 }
 .chat-field[data-theme="dark"] .prose-itz :where(blockquote) {
-  color: rgb(198 191 180);
-  background: rgba(232, 180, 95, 0.07);
+  color: rgb(194 192 182);
+  background: rgba(217, 119, 87, 0.12);
 }
 .chat-field[data-theme="dark"] .prose-itz :where(:not(pre) > code) {
-  background: rgba(239, 233, 222, 0.06);
-  border-color: rgba(239, 233, 222, 0.09);
-  color: rgb(238 214 170);
+  background: rgba(245, 244, 239, 0.06);
+  border-color: rgba(245, 244, 239, 0.09);
+  color: rgb(236 187 165);
 }
 .chat-field[data-theme="dark"] .prose-itz :where(pre) {
-  border-color: rgba(239, 233, 222, 0.08);
-  background: #100e0c;
+  border-color: rgba(245, 244, 239, 0.08);
+  background: #1b1b1a;
 }
 .chat-field[data-theme="dark"] .prose-itz :where(pre code) {
-  color: rgb(226 232 240);
+  color: rgb(229 229 226);
 }
 .chat-field[data-theme="dark"] .prose-itz :where(pre code .keyword) {
   color: rgb(199 146 234);
@@ -804,32 +804,32 @@ details[open] > .js-faq-body {
   color: rgb(248 113 113);
 }
 .chat-field[data-theme="dark"] .prose-itz :where(table) {
-  border-color: rgba(239, 233, 222, 0.1);
+  border-color: rgba(245, 244, 239, 0.1);
 }
 .chat-field[data-theme="dark"] .prose-itz :where(th) {
-  background: rgba(239, 233, 222, 0.05);
-  color: rgb(240 234 224);
-  border-bottom-color: rgba(239, 233, 222, 0.1);
+  background: rgba(245, 244, 239, 0.05);
+  color: rgb(245 244 239);
+  border-bottom-color: rgba(245, 244, 239, 0.1);
 }
 .chat-field[data-theme="dark"] .prose-itz :where(td) {
-  border-bottom-color: rgba(239, 233, 222, 0.06);
+  border-bottom-color: rgba(245, 244, 239, 0.06);
 }
 .chat-field[data-theme="dark"] .prose-itz :where(tbody tr:hover td) {
-  background: rgba(239, 233, 222, 0.03);
+  background: rgba(245, 244, 239, 0.03);
 }
 
 /* Scrollbar mengikuti tema (global memakai thumb putih, khusus tema gelap). */
 .chat-field *::-webkit-scrollbar-thumb {
-  background: rgba(30, 26, 21, 0.18);
+  background: rgba(31, 30, 29, 0.18);
 }
 .chat-field * {
-  scrollbar-color: rgba(30, 26, 21, 0.18) transparent;
+  scrollbar-color: rgba(31, 30, 29, 0.18) transparent;
 }
 .chat-field[data-theme="dark"] *::-webkit-scrollbar-thumb {
-  background: rgba(239, 233, 222, 0.18);
+  background: rgba(245, 244, 239, 0.18);
 }
 .chat-field[data-theme="dark"] * {
-  scrollbar-color: rgba(239, 233, 222, 0.18) transparent;
+  scrollbar-color: rgba(245, 244, 239, 0.18) transparent;
 }
 
 /* Satu set ikon: satu stroke. Lucide default 2; chat memakai 1.5. */
@@ -876,7 +876,7 @@ details[open] > .js-faq-body {
   }
 }
 
-/* React Bits: latar kisi titik dengan sorot ember mengikuti kursor. */
+/* React Bits: latar kisi titik dengan sorot clay mengikuti kursor. */
 .dot-grid {
   position: absolute;
   inset: 0;

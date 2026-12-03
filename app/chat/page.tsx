@@ -5,10 +5,8 @@ import Link from "next/link";
 import {
   ArrowUp,
   ArrowUpRight,
-  Check,
   ChevronDown,
   Compass,
-  Copy,
   FileText,
   Loader2,
   Moon,
@@ -169,7 +167,6 @@ export default function DiscoveryPage() {
   const [starterOrder, setStarterOrder] = useState<number[]>(() => STARTERS.map((_, i) => i));
   const [starterPaused, setStarterPaused] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [theme, setTheme] = useState<Theme>("light");
 
   const abortRef = useRef<AbortController | null>(null);
@@ -208,7 +205,7 @@ export default function DiscoveryPage() {
   /* Warna chrome browser ikut tema supaya tidak ada kontras kasar. */
   useEffect(() => {
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#161513" : "#faf8f4");
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#262624" : "#faf9f5");
   }, [theme]);
 
   const loadConfig = useCallback(async (sid: string) => {
@@ -541,26 +538,6 @@ export default function DiscoveryPage() {
 
   /* ── Aksi balasan ──────────────────────────────────────────────────── */
 
-  const copyMessage = async (id: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedId(id);
-      window.setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1500);
-    } catch {
-      setError("Gagal menyalin. Salin manual dari balasan.");
-    }
-  };
-
-  /* Ulangi jawaban terakhir: buang balasan asisten, kirim ulang pertanyaan
-     terakhir tanpa menggandakan balon user. */
-  const regenerate = () => {
-    if (loading) return;
-    let i = messages.length - 1;
-    while (i >= 0 && messages[i].role !== "user") i--;
-    if (i < 0) return;
-    void send(messages[i].content, messages.slice(0, i));
-  };
-
   const stop = () => abortRef.current?.abort();
 
   /* ── Render ────────────────────────────────────────────────────────── */
@@ -709,7 +686,7 @@ export default function DiscoveryPage() {
                 ) : (
                   <AnimatedContent
                     key={m.id}
-                    className="group/msg max-w-[72ch]"
+                    className="max-w-[72ch]"
                     y={14}
                     duration={0.42}
                     aria-busy={m.id === streamingId}
@@ -730,31 +707,6 @@ export default function DiscoveryPage() {
                     ) : carriedSuggestions.length === 0 ? (
                       <ITZStreaming trace={m.statusTrace} />
                     ) : null}
-                    {m.content && m.id !== streamingId && (
-                      <div className="mt-2 flex items-center gap-1 transition-opacity focus-within:opacity-100 sm:opacity-0 sm:group-hover/msg:opacity-100">
-                        <button
-                          type="button"
-                          onClick={() => void copyMessage(m.id, m.content)}
-                          className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-[var(--chat-muted)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)] ${FOCUS}`}
-                        >
-                          {copiedId === m.id ? (
-                            <Check className="size-4" />
-                          ) : (
-                            <Copy className="size-4" />
-                          )}
-                          {copiedId === m.id ? "Tersalin" : "Salin"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={regenerate}
-                          disabled={loading}
-                          className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-[var(--chat-muted)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)] disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS}`}
-                        >
-                          <RotateCcw className="size-4" />
-                          Ulangi
-                        </button>
-                      </div>
-                    )}
                   </AnimatedContent>
                 ),
               )}
