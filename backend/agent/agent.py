@@ -508,6 +508,7 @@ class AgentOrchestrator:
         prompt_mode: str = "default",
         include_trace: bool = False,
         threshold_override: float | None = None,
+        discovery_state: dict | None = None,
     ) -> AsyncGenerator[str, None]:
         """Orkestrasi utama: bangun prompt, resolve runtime config, stream per model (fallback chain)."""
         start = time.perf_counter()
@@ -530,6 +531,7 @@ class AgentOrchestrator:
             user_documents=user_documents,
             prompt_mode=prompt_mode,
             threshold_override=threshold_override,
+            discovery_state=discovery_state,
             trace_out=trace if include_trace else None,
         )
         openai_messages = _build_openai_messages(

@@ -105,6 +105,63 @@ function newId(): string {
   return `m-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
+/** Subset panel "Berkas kerja" untuk dikirim ke AI (tanpa rekomendasi/brief).
+
+    Nilai di panel bisa panjang; payload dipangkas agar tidak menembus batas
+    request dan prompt tetap fokus pada fakta bisnis. */
+function discoveryStateForAI(state: DiscoveryState | null) {
+  if (!state) return null;
+  const text = (value: string) => value.slice(0, 180);
+  const field = (f: { value: string; status: string; evidence?: string }) => ({
+    value: text(f.value),
+    status: f.status,
+    evidence: text(f.evidence ?? ""),
+  });
+  const listField = (f: { value: string[]; status: string; evidence?: string }) => ({
+    value: f.value.slice(0, 8).map(text),
+    status: f.status,
+    evidence: text(f.evidence ?? ""),
+  });
+  const items = (list: DiscoveryState["business_challenges"]) =>
+    list.slice(0, 6).map((i) => ({
+      value: text(i.value),
+      status: i.status,
+      evidence: text(i.evidence ?? ""),
+    }));
+  const profile = state.business_profile;
+  const slots = state.slots
+    ? Object.fromEntries(
+        Object.entries(state.slots).map(([key, slot]) => [
+          key,
+          {
+            key: slot.key,
+            value: text(slot.value),
+            status: slot.status,
+            acknowledged_unknown: slot.acknowledged_unknown,
+          },
+        ]),
+      )
+    : undefined;
+
+  return {
+    business_profile: {
+      business_name: field(profile.business_name),
+      industry: field(profile.industry),
+      business_model: field(profile.business_model),
+      business_scale: field(profile.business_scale),
+      products_services: listField(profile.products_services),
+      target_customers: listField(profile.target_customers),
+    },
+    business_challenges: items(state.business_challenges),
+    business_objectives: items(state.business_objectives),
+    current_workflows: items(state.current_workflows),
+    existing_systems: items(state.existing_systems),
+    technology_opportunities: items(state.technology_opportunities),
+    discovery_stage: state.discovery_stage,
+    slots,
+  };
+}
+
 function readSessionId(): string {
   try {
     const existing = sessionStorage.getItem(SESSION_KEY);
@@ -149,6 +206,7 @@ export default function DiscoveryPage() {
   const stateRef = useRef<DiscoveryState | null>(null);
   const turnCountRef = useRef(0);
   const extractedTurnRef = useRef(-1);
+  const stateSyncSeqRef = useRef(0);
 
   /* Init: sesi + riwayat sesi browser. */
   useEffect(() => {
@@ -372,6 +430,36 @@ export default function DiscoveryPage() {
     void extractContext();
   }, [loading, revealingId, sessionId, extractContext]);
 
+  /* Edit manual panel: state langsung dipakai, lalu dihitung ulang server
+     (slot & gerbang) tanpa memanggil model. */
+  const syncManualState = useCallback(
+    async (next: DiscoveryState) => {
+      const seq = ++stateSyncSeqRef.current;
+      try {
+        const res = await fetch("/api/python/discovery/state", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ session_id: sessionId, state: next }),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as DiscoveryContextResult;
+        // Abaikan balasan lama bila klien sudah mengedit lagi.
+        if (data?.state && seq === stateSyncSeqRef.current) setDiscoveryState(data.state);
+      } catch {
+        /* best-effort: isian tetap tersimpan di client */
+      }
+    },
+    [sessionId],
+  );
+
+  const handlePanelChange = useCallback(
+    (next: DiscoveryState) => {
+      setDiscoveryState(next);
+      void syncManualState(next);
+    },
+    [syncManualState],
+  );
+
   /* ── Kirim pesan (SSE) ─────────────────────────────────────────────── */
 
   const send = async (raw?: string, baseOverride?: Message[]) => {
@@ -463,6 +551,7 @@ export default function DiscoveryPage() {
             .map((m) => ({ role: m.role, content: m.content })),
           mode: "discovery",
           session_id: sessionId,
+          discovery_state: discoveryStateForAI(discoveryState),
         }),
       });
 
@@ -859,7 +948,7 @@ export default function DiscoveryPage() {
                 <BusinessIntelligencePanel
                   state={discoveryState}
                   loading={insightLoading}
-                  onChange={setDiscoveryState}
+                  onChange={handlePanelChange}
                 />
               </AnimatedContent>
             )}
@@ -963,7 +1052,7 @@ export default function DiscoveryPage() {
           <BusinessIntelligencePanel
             state={discoveryState}
             loading={insightLoading}
-            onChange={setDiscoveryState}
+            onChange={handlePanelChange}
           />
         </aside>
       </div>
@@ -995,7 +1084,7 @@ export default function DiscoveryPage() {
               <BusinessIntelligencePanel
                 state={discoveryState}
                 loading={insightLoading}
-                onChange={setDiscoveryState}
+                onChange={handlePanelChange}
               />
             </div>
           </div>

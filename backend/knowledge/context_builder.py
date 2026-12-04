@@ -234,22 +234,31 @@ BUSINESS_CONSULTING_RULES = """
 """
 
 
-def _build_discovery_prompt(identity: dict, relevant_knowledge: str) -> str:
+def _build_discovery_prompt(
+    identity: dict, relevant_knowledge: str, discovery_state: dict | None = None
+) -> str:
     """System prompt untuk sesi discovery publik (mode konsultan agensi).
 
     Memakai inti konsultan di `backend.knowledge.consultant` dengan katalog
     layanan statis, jadi tidak bergantung pada retrieval. `relevant_knowledge`
     hanya dipakai bila benar-benar berisi konteks tambahan.
+
+    `discovery_state` = isi panel "Berkas kerja" yang diisi manual klien. Ikut
+    ditempel agar konsultan tidak menanyakan ulang data yang sudah ada.
     """
     try:
-        from backend.knowledge.consultant import build_consultant_prompt
+        from backend.knowledge.consultant import build_consultant_prompt, client_state_block
     except ImportError:
-        from knowledge.consultant import build_consultant_prompt  # type: ignore
+        from knowledge.consultant import build_consultant_prompt, client_state_block  # type: ignore
 
     extra = str(relevant_knowledge or "").strip()
     if extra.startswith("Tidak ada knowledge"):
         extra = ""
-    return build_consultant_prompt(identity, extra)
+    prompt = build_consultant_prompt(identity, extra)
+    state_block = client_state_block(discovery_state)
+    if state_block:
+        prompt = f"{prompt}\n\n{state_block}"
+    return prompt
 
 
 def build_system_prompt(
@@ -262,6 +271,7 @@ def build_system_prompt(
     prompt_mode: str = "default",
     threshold_override: float | None = None,
     knowledge_scope: str | None = None,
+    discovery_state: dict | None = None,
     trace_out: dict | None = None,
 ) -> str:
     """
@@ -297,7 +307,7 @@ def build_system_prompt(
                     "chunks": [],
                 }
             )
-        return _build_discovery_prompt(identity, "")
+        return _build_discovery_prompt(identity, "", discovery_state)
 
     # Prompt Compression & Caching logic
     rag_cfg = DatabaseService.get_app_settings()
@@ -342,7 +352,7 @@ def build_system_prompt(
             pass
 
     if prompt_mode == "discovery":
-        return _build_discovery_prompt(identity, relevant_knowledge)
+        return _build_discovery_prompt(identity, relevant_knowledge, discovery_state)
 
     # Get response length preference
     response_length = comm.get("response_length", "Concise and informative")

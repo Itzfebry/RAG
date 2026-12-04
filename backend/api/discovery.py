@@ -107,6 +107,24 @@ class ContextRequest(BaseModel):
     previous: dict[str, Any] | None = None
 
 
+class StateRequest(BaseModel):
+    """State panel hasil edit manual; dihitung ulang tanpa memanggil model."""
+
+    session_id: str | None = Field(default=None, max_length=64)
+    state: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("state")
+    @classmethod
+    def _limit_state(cls, v):  # type: ignore
+        try:
+            raw = json.dumps(v, ensure_ascii=False)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("State tidak valid") from exc
+        if len(raw) > 20000:
+            raise ValueError("State terlalu besar")
+        return v
+
+
 # ── Util teks & brief ─────────────────────────────────────────────────────
 
 
@@ -360,7 +378,11 @@ def _recommendations(raw: Any) -> list[dict[str, Any]]:
 
 
 def _merge_section(previous: Any, current: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Gabung item lama + baru per nilai; item baru menimpa status/evidence lama."""
+    """Gabung item lama + baru per nilai; item baru menimpa status/evidence lama.
+
+    Nilai yang diisi manual klien lewat panel tidak diturunkan statusnya oleh
+    ekstraksi model yang hanya menebak (inferred/unknown).
+    """
     by_value: dict[str, dict[str, Any]] = {}
     order: list[str] = []
     for entry in previous or []:
@@ -377,10 +399,40 @@ def _merge_section(previous: Any, current: list[dict[str, Any]]) -> list[dict[st
         order.append(value)
     for entry in current:
         value = entry["value"]
+        previous_entry = by_value.get(value)
+        if previous_entry is not None and _is_manual_confirmed(previous_entry):
+            # Nilai sama dan sudah dikonfirmasi manual: pertahankan penandanya.
+            continue
         if value not in by_value:
             order.append(value)
         by_value[value] = entry
     return [by_value[v] for v in order][:16]
+
+
+def _is_manual_confirmed(field: dict[str, Any]) -> bool:
+    """True bila field diisi/dikoreksi klien lewat panel "Berkas kerja"."""
+    return field.get("status") == "confirmed" and "diisi manual" in str(
+        field.get("evidence") or ""
+    ).casefold()
+
+
+def _prefer_previous(previous: dict[str, Any] | None, current: dict[str, Any]) -> dict[str, Any]:
+    """Pertahankan nilai sebelumnya bila ekstraksi baru lebih lemah.
+
+    - Model tidak menemukan apa pun (unknown) -> nilai lama tetap.
+    - Nilai lama diisi manual -> nilai yang sama tetap, tebakan model tidak
+      menurunkannya.
+    """
+    if not previous or not previous.get("value"):
+        return current
+    if current.get("status") == "unknown":
+        return previous
+    if _is_manual_confirmed(previous):
+        if current.get("status") != "confirmed":
+            return previous
+        if current.get("value") == previous.get("value"):
+            return previous
+    return current
 
 
 def _has_profile(state: dict[str, Any]) -> bool:
@@ -417,13 +469,17 @@ def _normalize_discovery_state(raw: Any, previous: Any = None, transcript: str =
     profile: dict[str, Any] = {}
     for key in PROFILE_TEXT_FIELDS:
         field = _field(raw_profile.get(key))
-        if field["status"] == "unknown" and prev_profile.get(key) is not None:
-            field = _field(prev_profile.get(key))
+        previous_field = _field(prev_profile.get(key)) if prev_profile.get(key) is not None else None
+        field = _prefer_previous(previous_field, field)
         profile[key] = field
     for key in PROFILE_LIST_FIELDS:
         field = _field(raw_profile.get(key), list_value=True)
-        if field["status"] == "unknown" and prev_profile.get(key) is not None:
-            field = _field(prev_profile.get(key), list_value=True)
+        previous_field = (
+            _field(prev_profile.get(key), list_value=True)
+            if prev_profile.get(key) is not None
+            else None
+        )
+        field = _prefer_previous(previous_field, field)
         profile[key] = field
 
     state: dict[str, Any] = {"business_profile": profile}
@@ -811,6 +867,26 @@ async def extract_context(payload: ContextRequest, request: Request):
         len(state["business_challenges"]),
         session_id,
     )
+    return {"state": state, "session_id": session_id}
+
+
+@router.post("/state")
+def sync_state(payload: StateRequest, request: Request):
+    """Hitung ulang slot, gerbang, dan tahap dari isian panel (tanpa LLM).
+
+    Dipanggil client setelah klien mengoreksi/menambah "Berkas kerja" secara
+    manual, supaya ringkasan dan gerbang "siap asesmen" langsung mengikuti
+    isian terbaru tanpa menunggu ekstraksi transkrip berikutnya.
+    """
+    ip = get_client_ip(request)
+    enforce_rate_limit(
+        f"disc:state:{ip}",
+        600,
+        3600,
+        detail="Terlalu banyak pembaruan berkas kerja. Coba lagi sebentar lagi.",
+    )
+    session_id = normalize_session_id(payload.session_id)
+    state = _normalize_discovery_state({}, payload.state, "")
     return {"state": state, "session_id": session_id}
 
 

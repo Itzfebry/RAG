@@ -73,6 +73,9 @@ function clone(state: DiscoveryState): DiscoveryState {
   return JSON.parse(JSON.stringify(state)) as DiscoveryState;
 }
 
+/** Penanda nilai yang diisi/dikoreksi manual: merge server tidak menurunkannya. */
+const MANUAL_EVIDENCE = "Diisi manual";
+
 /** Satu indikator status saja: ikon, tanpa teks yang mengulang. */
 function Badge({ status }: { status: DiscoveryStatus }) {
   const s = STATUS[status] ?? STATUS.unknown;
@@ -287,7 +290,7 @@ function ProfileRow({
   hint: string;
   field?: DiscoveryField;
   listField?: DiscoveryListField;
-  onCommit: (next: { value: string; status: DiscoveryStatus }) => void;
+  onCommit: (next: { value: string; status: DiscoveryStatus; evidence?: string }) => void;
 }) {
   const isList = Boolean(listField);
   const shown = listField ? listField.value.join(", ") : (field?.value ?? "");
@@ -308,6 +311,7 @@ function ProfileRow({
             onCommit({
               value: v,
               status: v ? "confirmed" : "unknown",
+              evidence: v ? MANUAL_EVIDENCE : "",
             })
           }
         />
@@ -335,7 +339,7 @@ function EditableList({
   const commitItem = (index: number, value: string) => {
     if (!onChange) return;
     const next = items.filter((_, i) => i !== index);
-    if (value) next.splice(index, 0, { value, status: "confirmed" });
+    if (value) next.splice(index, 0, { value, status: "confirmed", evidence: MANUAL_EVIDENCE });
     onChange(next);
   };
   const removeItem = (index: number) => {
@@ -345,7 +349,7 @@ function EditableList({
   const addItem = () => {
     const v = draft.trim();
     if (!v || !onChange) return;
-    onChange([...items, { value: v, status: "confirmed" }]);
+    onChange([...items, { value: v, status: "confirmed", evidence: MANUAL_EVIDENCE }]);
     setDraft("");
   };
 
@@ -428,7 +432,8 @@ function OpportunityList({
               onCommit={(v) => {
                 if (!onChange) return;
                 const next = items.filter((_, idx) => idx !== i);
-                if (v) next.splice(i, 0, { value: v, status: "confirmed" });
+                if (v)
+                  next.splice(i, 0, { value: v, status: "confirmed", evidence: MANUAL_EVIDENCE });
                 onChange(next);
               }}
             />
@@ -443,22 +448,6 @@ function OpportunityList({
               <Badge status={item.status} />
             </div>
           </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function TextRows({ items, empty }: { items: DiscoveryItem[]; empty: string }) {
-  if (items.length === 0) return <Empty text={empty} />;
-  return (
-    <div className="space-y-1">
-      {items.slice(0, 6).map((item, i) => (
-        <div key={`${item.value}-${i}`} className="flex items-start justify-between gap-2">
-          <span className="text-[12.5px] leading-[1.5] text-[var(--chat-text)]/80">
-            {item.value}
-          </span>
-          <Badge status={item.status} />
         </div>
       ))}
     </div>
@@ -607,6 +596,7 @@ export default function BusinessIntelligencePanel({
                   .map((s) => s.trim())
                   .filter(Boolean),
                 status: f.status,
+                evidence: f.status === "confirmed" ? MANUAL_EVIDENCE : "",
               })
             }
           />
@@ -621,6 +611,7 @@ export default function BusinessIntelligencePanel({
                   .map((s) => s.trim())
                   .filter(Boolean),
                 status: f.status,
+                evidence: f.status === "confirmed" ? MANUAL_EVIDENCE : "",
               })
             }
           />
@@ -652,9 +643,12 @@ export default function BusinessIntelligencePanel({
         count={filled((state ?? EMPTY_STATE).business_objectives)}
         hint="Hasil bisnis yang ingin dicapai, misalnya hemat waktu, naik omzet, atau mengurangi kesalahan manual."
       >
-        <TextRows
+        <EditableList
+          title="Tujuan"
           items={(state ?? EMPTY_STATE).business_objectives}
           empty="Belum ada target bisnis yang disebut."
+          addLabel="Tambah tujuan"
+          onChange={onChange && ((next) => patch((s) => void (s.business_objectives = next)))}
         />
       </Section>
 
@@ -669,13 +663,32 @@ export default function BusinessIntelligencePanel({
         ])}
         hint="Cara kerja saat ini dan alat yang dipakai: langkah proses, aplikasi, spreadsheet, atau komunikasi antar tim."
       >
-        <TextRows
-          items={[
-            ...(state ?? EMPTY_STATE).current_workflows,
-            ...(state ?? EMPTY_STATE).existing_systems,
-          ]}
-          empty="Belum ada info soal proses atau sistem yang dipakai."
-        />
+        <div className="space-y-3">
+          <div>
+            <p className="mb-1 text-[10.5px] uppercase tracking-wide text-[var(--chat-muted)]">
+              Alur kerja
+            </p>
+            <EditableList
+              title="Alur kerja"
+              items={(state ?? EMPTY_STATE).current_workflows}
+              empty="Belum ada info soal proses yang dipakai."
+              addLabel="Tambah alur kerja"
+              onChange={onChange && ((next) => patch((s) => void (s.current_workflows = next)))}
+            />
+          </div>
+          <div>
+            <p className="mb-1 text-[10.5px] uppercase tracking-wide text-[var(--chat-muted)]">
+              Sistem &amp; alat
+            </p>
+            <EditableList
+              title="Sistem"
+              items={(state ?? EMPTY_STATE).existing_systems}
+              empty="Belum ada sistem atau alat yang disebut."
+              addLabel="Tambah sistem"
+              onChange={onChange && ((next) => patch((s) => void (s.existing_systems = next)))}
+            />
+          </div>
+        </div>
       </Section>
 
       <Section
@@ -746,7 +759,7 @@ export default function BusinessIntelligencePanel({
 
       <p className="border-t border-[var(--chat-line)] px-4 py-2.5 text-[12px] leading-[1.5] text-[var(--chat-muted)]">
         {onChange
-          ? "Klik teks mana pun untuk mengoreksi. Perubahan langsung dipakai di sesi ini."
+          ? "Klik teks mana pun untuk mengoreksi. Perubahan ikut dibaca AI pada pesan berikutnya."
           : "Diperbarui dari kelengkapan informasi, bukan jumlah pesan."}
       </p>
     </div>

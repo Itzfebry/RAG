@@ -259,6 +259,98 @@ def test_discovery_state_coerces_unknown_status_and_keeps_evidence():
     assert state["technology_opportunities"][1]["status"] == "needs_validation"
 
 
+def test_manual_panel_value_survives_weaker_extraction():
+    previous = {
+        "business_profile": {
+            "business_name": {
+                "value": "Kopi Senja",
+                "status": "confirmed",
+                "evidence": "Diisi manual",
+            },
+        },
+        "business_challenges": [
+            {"value": "Antrean jam sibuk", "status": "confirmed", "evidence": "Diisi manual"}
+        ],
+    }
+    raw = {
+        "business_profile": {
+            "business_name": {"value": "Kopi Senja Lama", "status": "inferred"},
+        },
+        "business_challenges": [
+            {"value": "Antrean jam sibuk", "status": "inferred"},
+            {"value": "Stok bahan sering habis", "status": "inferred"},
+        ],
+    }
+
+    state = _normalize_discovery_state(raw, previous)
+
+    assert state["business_profile"]["business_name"]["value"] == "Kopi Senja"
+    assert state["business_profile"]["business_name"]["status"] == "confirmed"
+    # Item manual tidak diturunkan jadi perkiraan oleh model.
+    assert state["business_challenges"][0]["status"] == "confirmed"
+    assert [c["value"] for c in state["business_challenges"]] == [
+        "Antrean jam sibuk",
+        "Stok bahan sering habis",
+    ]
+
+
+def test_state_sync_recomputes_gate_from_manual_panel():
+    previous = {
+        "business_profile": {
+            "business_name": {"value": "Kopi Senja", "status": "confirmed", "evidence": "Diisi manual"},
+            "industry": {"value": "Coffee shop", "status": "confirmed", "evidence": "Diisi manual"},
+        },
+        "business_challenges": [
+            {"value": "Antrean jam sibuk", "status": "confirmed", "evidence": "Diisi manual"}
+        ],
+        "business_objectives": [
+            {"value": "Layani lebih banyak pelanggan", "status": "confirmed", "evidence": "Diisi manual"}
+        ],
+    }
+
+    state = _normalize_discovery_state({}, previous, "")
+
+    assert state["business_profile"]["business_name"]["value"] == "Kopi Senja"
+    assert state["slots"]["business_name"]["status"] == "filled"
+    assert state["slots"]["main_challenge"]["value"] == "Antrean jam sibuk"
+    # Slot yang sudah diisi manual tidak lagi dianggap bolong.
+    assert "Nama usaha" not in state["gate"]["missing"]
+    assert "Keluhan utama" not in state["gate"]["missing"]
+    assert "Kisaran anggaran" in state["gate"]["missing"]
+
+
+def test_discovery_prompt_includes_manual_panel_data():
+    state = {
+        "business_profile": {
+            "business_name": {"value": "Kopi Senja", "status": "confirmed"},
+            "industry": {"value": "Coffee shop", "status": "confirmed"},
+            "business_model": {"value": "", "status": "unknown"},
+            "business_scale": {"value": "3 cabang", "status": "confirmed"},
+            "products_services": {"value": ["Kopi susu"], "status": "confirmed"},
+            "target_customers": {"value": [], "status": "unknown"},
+        },
+        "business_challenges": [
+            {"value": "Antrean jam sibuk", "status": "confirmed", "evidence": "Diisi manual"}
+        ],
+        "business_objectives": [],
+        "current_workflows": [],
+        "existing_systems": [],
+        "technology_opportunities": [],
+    }
+
+    prompt = _build_discovery_prompt({"name": "ITZ AI"}, "", state)
+
+    assert "Berkas kerja klien" in prompt
+    assert "Kopi Senja" in prompt
+    assert "Antrean jam sibuk" in prompt
+    assert "Slot wajib yang belum tercatat" in prompt
+    assert "jangan menanyakan ulang" in prompt.lower()
+
+    # State kosong tidak menambah bagian apa pun.
+    empty = _build_discovery_prompt({"name": "ITZ AI"}, "", {})
+    assert "Berkas kerja klien" not in empty
+
+
 # ── Session id & pembatas ────────────────────────────────────────────────
 
 

@@ -5,6 +5,7 @@ import os
 import random
 import re
 import time as _t
+from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
@@ -254,6 +255,9 @@ class ChatRequest(BaseModel):
     # Ambang relevansi RAG untuk sesi discovery (0-1). None = pakai pengaturan
     # aktif. Dipakai panel "Konfigurasi RAG" dan mode perbandingan.
     threshold: float | None = Field(default=None, ge=0.0, le=1.0)
+    # Isi panel "Berkas kerja" yang diisi manual klien. Ikut dikirim tiap
+    # giliran agar konsultan tidak menanyakan ulang data yang sudah ada.
+    discovery_state: dict[str, Any] | None = Field(default=None)
 
     @field_validator("mode")
     @classmethod
@@ -295,6 +299,19 @@ class ChatRequest(BaseModel):
         v = v.strip()
         if not re.match(r"^[a-zA-Z0-9._/:-]+$", v):
             raise ValueError("Invalid model ID")
+        return v
+
+    @field_validator("discovery_state")
+    @classmethod
+    def check_discovery_state(cls, v):  # type: ignore
+        if v is None:
+            return None
+        try:
+            raw = json.dumps(v, ensure_ascii=False)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Invalid discovery state") from exc
+        if len(raw) > 12000:
+            raise ValueError("Discovery state too large")
         return v
 
 
@@ -508,6 +525,7 @@ async def stream_chat(payload: ChatRequest, request: Request):
                 prompt_mode="discovery" if discovery_mode else "default",
                 include_trace=discovery_mode,
                 threshold_override=payload.threshold if discovery_mode else None,
+                discovery_state=payload.discovery_state if discovery_mode else None,
             ):
                 # dispatch berdasarkan top-level key event (bukan substring di
                 # dalam konten streaming - konten chat bisa mengandung "usage")
