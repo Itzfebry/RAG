@@ -99,6 +99,8 @@ export interface DiscoveryConfig {
   threshold_low: number;
   threshold_high: number;
   compare_enabled: boolean;
+  /** State sesi tersimpan di server (dipakai memulihkan panel saat refresh/ganti perangkat). */
+  state?: DiscoveryState | null;
 }
 
 /** Struktur brief proyek hasil discovery. */
@@ -188,6 +190,8 @@ export interface DiscoveryState {
   gate?: DiscoveryGate;
   /** Kebutuhan baru yang memicu analisis ulang. */
   scope_change?: { required: boolean; reasons: string[] };
+  /** Ringkasan berjalan fakta penting dari giliran lama (di luar jendela riwayat). */
+  conversation_summary?: string;
 }
 
 export interface DiscoverySlot {

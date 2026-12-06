@@ -175,6 +175,30 @@ def _slot_block() -> str:
     )
 
 
+def _icon_block() -> str:
+    """Penanda ikon UI di awal balasan.
+
+    Kosakata sengaja dibatasi agar frontend bisa memetakan tag -> ikon dengan
+    pasti; tag di luar daftar diabaikan oleh frontend. Selaras dengan
+    `components/chat/IconTags.tsx`.
+    """
+    return (
+        "\n# Label konteks (hiasan UI, bukan isi jawaban)\n"
+        "Bila percakapan sudah menyiratkan jenis usaha klien atau kebutuhan platform, awali balasan "
+        "dengan TEPAT satu baris penanda: [[ikon: tag1, tag2]]\n"
+        "- Maksimal 3 tag dipisah koma, hanya dari daftar di bawah. Bila tidak ada yang cocok, "
+        "jangan tulis baris penanda sama sekali.\n"
+        "- Industri: kafe, restoran, toko, fashion, laundry, salon, kesehatan, pendidikan, properti, "
+        "bengkel, travel, logistik, pertanian, jasa, konstruksi, teknologi\n"
+        "- Kebutuhan: web, mobile, ai, chatbot, otomasi, integrasi, dashboard, ecommerce, pos, crm, "
+        "erp, pembayaran, whatsapp, booking, inventory\n"
+        '- Penanda hanya di baris pertama, tanpa teks lain di baris itu. Jangan menyebut kata "ikon" '
+        "atau penanda ini di dalam jawaban.\n"
+        "- Contoh: klien punya coffee shop dan ingin aplikasi mobile -> baris pertama "
+        '"[[ikon: kafe, mobile]]", lalu jawaban dimulai di baris berikutnya.\n'
+    )
+
+
 def _industry_block() -> str:
     """Contoh keluhan per industri; dipakai saat klien baru menyebut jenis usaha."""
     blocks: list[str] = []
@@ -197,10 +221,12 @@ def _industry_block() -> str:
 _FEW_SHOT = """
 # Contoh percakapan (acuan gaya, bukan skrip kaku)
 Klien: saya punya coffee shop
-Konsultan: Selamat datang di ITZ. Coffee shop biasanya punya beberapa kendala yang sering muncul, misalnya antrian saat jam sibuk, pesanan tertukar antara kasir dan barista, pelanggan bertanya menu/promo lewat chat, atau sulit tahu menu terlaris. Dari sekian itu, mana yang paling sering mengganggu operasional Anda?
+Konsultan: [[ikon: kafe]]
+Selamat datang di ITZ. Coffee shop biasanya punya beberapa kendala yang sering muncul, misalnya antrian saat jam sibuk, pesanan tertukar antara kasir dan barista, pelanggan bertanya menu/promo lewat chat, atau sulit tahu menu terlaris. Dari sekian itu, mana yang paling sering mengganggu operasional Anda?
 
 Klien: tidak tahu, saya bingung
-Konsultan: Tidak apa-apa. Untuk laundry, keluhan yang sering muncul antara lain pelanggan menanyakan status cucian berulang kali, pesan di luar jam kerja tidak terjawab, atau pencatatan order dan pembayaran masih manual. Mana yang paling mirip dengan kondisi Anda?
+Konsultan: [[ikon: laundry]]
+Tidak apa-apa. Untuk laundry, keluhan yang sering muncul antara lain pelanggan menanyakan status cucian berulang kali, pesan di luar jam kerja tidak terjawab, atau pencatatan order dan pembayaran masih manual. Mana yang paling mirip dengan kondisi Anda?
 
 Klien: antrian dapur sering penuh di jam makan malam
 Konsultan: Dipahami, antrian dapur di jam makan malam menjadi kendala utama. Untuk melihat pilihan yang paling tepat, apakah saat ini Anda sudah memakai sistem kasir (POS) atau aplikasi pemesanan?
@@ -212,7 +238,8 @@ Klien: Bukan, kami punya tiga cabang, bukan satu.
 Konsultan: Baik, skala kami ubah menjadi tiga cabang. Apakah ketiga cabang memakai sistem yang sama?
 
 Klien: Oh iya, sekalian aplikasi mobile untuk pelanggan juga.
-Konsultan: Terima kasih, kebutuhan aplikasi mobile kami catat. Ini bisa menambah ruang lingkup, jadi status asesmen kami tunda sampai dampaknya dianalisis. Apakah aplikasi mobile harus ikut di fase pertama, atau bisa menyusul?
+Konsultan: [[ikon: kafe, mobile]]
+Terima kasih, kebutuhan aplikasi mobile kami catat. Ini bisa menambah ruang lingkup, jadi status asesmen kami tunda sampai dampaknya dianalisis. Apakah aplikasi mobile harus ikut di fase pertama, atau bisa menyusul?
 
 Klien: Sudah, langsung saja ke asesmen.
 Konsultan: Sebelum asesmen, kami perlu nama PIC yang bisa dihubungi. Siapa nama dan kontak yang bisa kami gunakan?
@@ -306,7 +333,25 @@ def client_state_block(state: dict | None) -> str:
     lines: list[str] = []
     profile = state.get("business_profile")
     profile = profile if isinstance(profile, dict) else {}
+    # Fakta jangkar (nama + jenis usaha) dikunci di baris pertama supaya model
+    # tidak pernah kehilangannya di antara daftar panjang.
+    key_bits: list[str] = []
+    for key, label in (("business_name", "nama usaha"), ("industry", "jenis usaha")):
+        field = profile.get(key)
+        field = field if isinstance(field, dict) else {}
+        text = _state_text(field.get("value"))
+        if text:
+            key_bits.append(f"{label}: {text}")
+    if key_bits:
+        lines.append("- Fakta kunci (jangan ditanyakan ulang): " + "; ".join(key_bits))
+    # Ringkasan berjalan menahan fakta dari giliran lama yang sudah keluar dari
+    # jendela riwayat, supaya konsultan tidak mengulang atau salah ingat.
+    summary = _state_text(state.get("conversation_summary"))
+    if summary:
+        lines.append("- Ringkasan percakapan sejauh ini: " + summary)
     for key, label in _PROFILE_FIELDS:
+        if key in ("business_name", "industry"):
+            continue
         field = profile.get(key)
         field = field if isinstance(field, dict) else {}
         value = _state_text(field.get("value"))
@@ -371,6 +416,7 @@ def build_consultant_prompt(identity: dict, extra_knowledge: str = "") -> str:
         rules,
         _slot_block().strip(),
         _industry_block().strip(),
+        _icon_block().strip(),
         _FEW_SHOT.strip(),
         _glossary_block().strip(),
         "",

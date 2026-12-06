@@ -14,6 +14,7 @@
     "py:lint": "ruff check .",
     "py:format": "ruff format .",
     "py:test": "python -m pytest",
+    "test:tags": "node lib/chat-tags.test.mts",
     "check": "npm run lint && npm run format:check"
   },
   "repository": {

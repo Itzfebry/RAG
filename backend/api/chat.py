@@ -367,11 +367,13 @@ async def stream_chat(payload: ChatRequest, request: Request):
     ip = get_client_ip(request)
     discovery_mode = (payload.mode or "default") == "discovery"
     if discovery_mode:
-        # Command slash adalah fitur pemilik (bukan klien discovery): jangan
-        # ditafsirkan, kirim apa adanya ke model.
-        command_names: list[str] = []
-        clean_message = payload.message
-        unknown_command = None
+        # Slash command juga berlaku di discovery, tetapi tanpa blok bantuan:
+        # command tak dikenal dibiarkan sebagai pesan biasa ke model.
+        command_names, clean_message, _unknown = parse_command(payload.message)
+        if command_names and clean_message:
+            payload.message = clean_message
+        else:
+            command_names = []
     else:
         command_names, clean_message, unknown_command = parse_command(payload.message)
         if unknown_command or (command_names and not clean_message):

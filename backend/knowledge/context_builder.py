@@ -31,26 +31,111 @@ def _get_cached_configs():
     }
 
 
+# Kata rujukan: query pendek yang begini tidak punya makna tanpa giliran sebelumnya.
+_REFERENCE_WORDS = frozenset(
+    {
+        "itu",
+        "tadi",
+        "tersebut",
+        "begitu",
+        "sebelumnya",
+        "lanjut",
+        "nya",
+        "dia",
+        "sama",
+        "juga",
+        "yang",
+        "kenapa",
+        "mengapa",
+        "berapa",
+    }
+)
+
+
+def _msg_text(msg: dict) -> str:
+    content = msg.get("content")
+    if isinstance(content, list):
+        content = " ".join(str(c.get("text", "")) if isinstance(c, dict) else str(c) for c in content)
+    return str(content or "").strip()
+
+
 def _retrieval_query(query: str, session_history: list[dict]) -> str:
     """Query mandiri untuk embedding (temuan follow-up).
 
-    Pertanyaan lanjutan seperti "itu berlaku sampai kapan?" tidak punya makna
-    tanpa konteks. Untuk query pendek, gabungkan pesan user sebelumnya supaya
-    retrieval tidak kosong/salah. Query panjang dibiarkan apa adanya agar tidak
-    tercampur topik lama.
+    Pertanyaan lanjutan seperti "itu berlaku sampai kapan?" atau jawaban pendek
+    ("300 pesan", "tiga cabang") tidak punya makna tanpa konteks. Bila query
+    pendek atau memuat kata rujukan, gabungkan pesan user DAN pertanyaan
+    asisten sebelumnya supaya retrieval tidak kosong/salah. Query panjang
+    dibiarkan apa adanya agar tidak tercampur topik lama.
     """
-    if len(query.split()) > 10:
-        return query
+    q = (query or "").strip()
+    words = q.split()
+    needs_context = len(words) <= 8 or any(w.strip(".,?!").lower() in _REFERENCE_WORDS for w in words[:6])
+    if not needs_context:
+        return q
+
+    last_user = ""
+    last_assistant = ""
     for msg in reversed(session_history or []):
-        if str(msg.get("role")) != "user":
+        role = str(msg.get("role"))
+        text = _msg_text(msg)
+        if not text:
             continue
-        content = msg.get("content")
-        if isinstance(content, list):
-            content = " ".join(str(c.get("text", "")) if isinstance(c, dict) else str(c) for c in content)
-        prev = str(content or "").strip()
-        if prev:
-            return f"{prev[:300]}\n{query}"[:600]
-    return query
+        if role == "user" and not last_user:
+            last_user = text
+        elif role == "assistant" and not last_assistant:
+            last_assistant = text
+        if last_user and last_assistant:
+            break
+
+    parts = [p[-300:] if len(p) > 300 else p for p in (last_user, last_assistant) if p]
+    if not parts:
+        return q
+    return ("\n".join(parts) + "\n" + q)[:700]
+
+
+def _unique_chunks(result: dict) -> list[str]:
+    """Chunk unik dari hasil retrieval, judul entry ditempel sebagai label topik."""
+    seen: set[str] = set()
+    out: list[str] = []
+    for c in result.get("chunks") or []:
+        text = str(c.get("content") or "").strip()
+        if not text or text in seen:
+            continue
+        seen.add(text)
+        title = str(c.get("title") or "").strip()
+        out.append(f"[Topik: {title}]\n{text}" if title else text)
+    return out
+
+
+# Batas waktu retrieval. Cold-start model embedding lokal bisa belasan detik;
+# daripada menahan balasan (dan membuat klien/proxy menyerah), retrieval yang
+# lambat dianggap kosong dan jawaban tetap jalan tanpa konteks.
+_RETRIEVAL_TIMEOUT_SECONDS = 3.0
+
+
+def _retrieve_with_timeout(
+    query: str,
+    session_history: list[dict],
+    match_count: int,
+    threshold: float | None = None,
+    scope: str | None = None,
+) -> dict:
+    """`retrieve_context` best-effort: kembalikan stub kosong bila lewat batas.
+
+    Worker thread dibiarkan jalan (`wait=False`) supaya load model yang lambat
+    tetap selesai di background dan request berikutnya sudah memakai cache.
+    """
+    import concurrent.futures
+
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+    fut = ex.submit(retrieve_context, query, session_history, match_count, threshold, scope)
+    try:
+        return fut.result(timeout=_RETRIEVAL_TIMEOUT_SECONDS)
+    except concurrent.futures.TimeoutError:
+        return {"chunks": [], "method": "timeout", "threshold": threshold, "retrieval_query": ""}
+    finally:
+        ex.shutdown(wait=False)
 
 
 def retrieve_context(
@@ -235,16 +320,20 @@ BUSINESS_CONSULTING_RULES = """
 
 
 def _build_discovery_prompt(
-    identity: dict, relevant_knowledge: str, discovery_state: dict | None = None
+    identity: dict,
+    relevant_knowledge: str,
+    discovery_state: dict | None = None,
+    command_names: list[str] | None = None,
 ) -> str:
     """System prompt untuk sesi discovery publik (mode konsultan agensi).
 
-    Memakai inti konsultan di `backend.knowledge.consultant` dengan katalog
-    layanan statis, jadi tidak bergantung pada retrieval. `relevant_knowledge`
-    hanya dipakai bila benar-benar berisi konteks tambahan.
+    Memakai inti konsultan di `backend.knowledge.consultant` plus katalog layanan
+    statis. `relevant_knowledge` = chunk knowledge base yang lolos ambang (bisa
+    kosong), ditempel sebagai konteks tambahan bila ada.
 
     `discovery_state` = isi panel "Berkas kerja" yang diisi manual klien. Ikut
     ditempel agar konsultan tidak menanyakan ulang data yang sudah ada.
+    `command_names` = slash command aktif, disisipkan sebagai mode instruksi.
     """
     try:
         from backend.knowledge.consultant import build_consultant_prompt, client_state_block
@@ -258,6 +347,9 @@ def _build_discovery_prompt(
     state_block = client_state_block(discovery_state)
     if state_block:
         prompt = f"{prompt}\n\n{state_block}"
+    command_block = build_command_block(command_names or []).strip()
+    if command_block:
+        prompt = f"{prompt}\n\n{command_block}"
     return prompt
 
 
@@ -293,21 +385,21 @@ def build_system_prompt(
     sys_instr = configs["sys_instr"]
 
     if prompt_mode == "discovery":
-        # Mode konsultan tidak memakai retrieval: katalog layanan statis sudah
-        # ada di prompt. Memotong embedding + vector search dari jalur kritis
-        # membuat balasan jauh lebih cepat.
+        # Mode konsultan memakai katalog layanan statis, tetapi knowledge base
+        # tetap di-retrieve bila ada yang relevan (harga, studi kasus, SOP) supaya
+        # jawaban tidak hanya bersandar pada katalog.
+        rag_cfg = DatabaseService.get_app_settings()
+        match_count = int(rag_cfg.get("rag_match_count_short", 6))
+        if len(query.split()) > 15:
+            match_count = int(rag_cfg.get("rag_match_count_long", 8))
+        result = _retrieve_with_timeout(
+            query, session_history, match_count, threshold_override, knowledge_scope
+        )
         if trace_out is not None:
-            trace_out.update(
-                {
-                    "retrieval_query": "",
-                    "threshold": None,
-                    "match_count": 0,
-                    "method": "none",
-                    "hit_count": 0,
-                    "chunks": [],
-                }
-            )
-        return _build_discovery_prompt(identity, "", discovery_state)
+            trace_out.update(trace_from_result(result, match_count))
+        chunks = _unique_chunks(result)
+        relevant_knowledge = "\n\n".join(chunks) if chunks else ""
+        return _build_discovery_prompt(identity, relevant_knowledge, discovery_state, command_names)
 
     # Prompt Compression & Caching logic
     rag_cfg = DatabaseService.get_app_settings()
@@ -315,25 +407,17 @@ def build_system_prompt(
     if len(query.split()) > 15:
         match_count = int(rag_cfg.get("rag_match_count_long", 8))
 
-    result = retrieve_context(query, session_history, match_count, threshold_override, knowledge_scope)
+    result = _retrieve_with_timeout(query, session_history, match_count, threshold_override, knowledge_scope)
     if trace_out is not None:
         trace_out.update(trace_from_result(result, match_count))
 
     # Filter unique chunks to save tokens. Judul entry ikut ditempel sebagai
     # label topik: tanpa ini model tidak tahu chunk mana milik layanan mana.
-    seen = set()
-    unique_chunks = []
-    for c in result.get("chunks") or []:
-        text = str(c.get("content") or "").strip()
-        if not text or text in seen:
-            continue
-        seen.add(text)
-        title = str(c.get("title") or "").strip()
-        unique_chunks.append(f"[Topik: {title}]\n{text}" if title else text)
+    unique_chunks = _unique_chunks(result)
 
     relevant_knowledge = "\n\n".join(unique_chunks) if unique_chunks else "Tidak ada knowledge khusus yang relevan."
 
-    if not unique_chunks:
+    if not unique_chunks and result.get("method") != "timeout":
         # Hanya catat metadata (panjang query + skor teratas), bukan isi pesan user (PII)
         try:
             top = "-"
@@ -350,9 +434,6 @@ def build_system_prompt(
                 )
         except Exception:
             pass
-
-    if prompt_mode == "discovery":
-        return _build_discovery_prompt(identity, relevant_knowledge, discovery_state)
 
     # Get response length preference
     response_length = comm.get("response_length", "Concise and informative")

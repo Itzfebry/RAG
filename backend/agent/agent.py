@@ -523,7 +523,11 @@ class AgentOrchestrator:
                 len(query or ""),
             )
         trace: dict[str, Any] = {}
-        system_prompt = build_system_prompt(
+        # Retrieval di build_system_prompt memakai IO/CPU (embedding + DB), jadi
+        # dijalankan di worker thread agar event loop tidak terblok (health check
+        # dan request lain tetap responsif).
+        system_prompt = await asyncio.to_thread(
+            build_system_prompt,
             query,
             session_history,
             user_profile=user_profile,

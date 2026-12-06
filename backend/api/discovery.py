@@ -490,6 +490,11 @@ def _normalize_discovery_state(raw: Any, previous: Any = None, transcript: str =
     state["recommendations"] = _recommendations(raw.get("recommendations"))
     if not state["recommendations"]:
         state["recommendations"] = _recommendations(prev.get("recommendations"))
+    # Ringkasan berjalan: pakai yang baru bila ada, jika tidak pertahankan yang lama.
+    summary = _clean(raw.get("conversation_summary"), 1200)
+    if not summary:
+        summary = _clean(prev.get("conversation_summary"), 1200)
+    state["conversation_summary"] = summary
     questions = _clean_list(raw.get("open_questions"), max_items=8, item_limit=220)
     if not questions and isinstance(prev.get("open_questions"), list):
         questions = _clean_list(prev.get("open_questions"), max_items=8, item_limit=220)
@@ -536,6 +541,10 @@ _DISCOVERY_STATE_SYSTEM_PROMPT = (
     "recommendations dan technology_opportunities hanya diisi bila klien sudah menyebut kebutuhan/masalah "
     "yang cukup; jangan mengarang solusi atau stack teknologi dari niat membangun produk. "
     "open_questions hanya berisi pertanyaan yang BELUM dijawab klien; jangan memasukkan ulang yang sudah terjawab. "
+    "conversation_summary: ringkasan padat 2-4 kalimat berisi fakta penting yang sudah disebut klien "
+    "(nama usaha, angka, kanal, preferensi, keputusan). Bila di transkrip ada 'Ringkasan sebelumnya', "
+    "gabungkan: pertahankan fakta lama yang masih berlaku, tambahkan yang baru, buang yang sudah dikoreksi. "
+    "Hanya fakta dari ucapan klien, tanpa dugaan. "
     "Skema: "
     '{"business_profile": {"business_name": {"value": str, "status": str, "evidence": str}, '
     '"industry": {...}, "business_model": {...}, '
@@ -549,19 +558,26 @@ _DISCOVERY_STATE_SYSTEM_PROMPT = (
     '"recommendations": [{"name": str, "problem": str, "approach": str, "benefits": str, '
     '"technologies": [str], "complexity": "Low|Medium|High", "cost_category": "Low|Medium|High", '
     '"priority": str}], '
-    '"open_questions": [str]}'
+    '"open_questions": [str], "conversation_summary": str}'
 )
 
 
-async def _extract_discovery_state(history: list[dict[str, str]]) -> dict[str, Any] | None:
+async def _extract_discovery_state(
+    history: list[dict[str, str]], previous_summary: str = ""
+) -> dict[str, Any] | None:
     transcript = _transcript_text(history, None)
     if not transcript:
         return None
+    carry = _clean(previous_summary, 1200)
+    body = f"Transkrip:\n\n{transcript[:12000]}"
+    if carry:
+        # Ringkasan lama dibawa agar fakta di luar jendela transkrip tidak hilang.
+        body = f"Ringkasan sebelumnya:\n{carry}\n\n{body}"
     messages = [
         {"role": "system", "content": _DISCOVERY_STATE_SYSTEM_PROMPT},
         {
             "role": "user",
-            "content": f"Transkrip:\n\n{transcript[:12000]}\n\nKembalikan JSON state discovery.",
+            "content": f"{body}\n\nKembalikan JSON state discovery.",
         },
     ]
     text = await agent_orchestrator.complete(messages, temperature=0.1, max_tokens=1600)
@@ -768,6 +784,8 @@ def discovery_config(request: Request, session_id: str | None = None):
         "threshold_low": float(settings.get("rag_threshold_low") or 0.55),
         "threshold_high": float(settings.get("rag_threshold_high") or 0.67),
         "compare_enabled": True,
+        # State sesi tersimpan di server: dipakai memulihkan panel saat refresh.
+        "state": DatabaseService.get_discovery_state(sid) if sid else None,
     }
 
 
@@ -859,7 +877,9 @@ async def extract_context(payload: ContextRequest, request: Request):
         detail="Batas pembaruan insight tercapai. Coba lagi beberapa saat lagi.",
     )
     history = [m.model_dump() for m in payload.history]
-    raw = await _extract_discovery_state(history)
+    prev = payload.previous if isinstance(payload.previous, dict) else {}
+    summary = str(prev.get("conversation_summary") or "")
+    raw = await _extract_discovery_state(history, summary)
     state = _normalize_discovery_state(raw or {}, payload.previous, _transcript_text(history, None))
     logger.info(
         "[discovery] context stage=%s challenges=%s session=%s",
@@ -867,6 +887,9 @@ async def extract_context(payload: ContextRequest, request: Request):
         len(state["business_challenges"]),
         session_id,
     )
+    if session_id:
+        # Persist best-effort: state juga dikirim balik ke client untuk disimpan.
+        DatabaseService.save_discovery_state(session_id, state)
     return {"state": state, "session_id": session_id}
 
 
@@ -887,6 +910,8 @@ def sync_state(payload: StateRequest, request: Request):
     )
     session_id = normalize_session_id(payload.session_id)
     state = _normalize_discovery_state({}, payload.state, "")
+    if session_id:
+        DatabaseService.save_discovery_state(session_id, state)
     return {"state": state, "session_id": session_id}
 
 

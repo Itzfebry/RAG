@@ -17,10 +17,13 @@ import {
   X,
 } from "lucide-react";
 import Markdown from "@/components/chat/markdown";
+import { IconStrip } from "@/components/chat/IconTags";
 import { AnimatedContent, AuroraBackground, BlurText, DotGrid } from "@/components/chat/react-bits";
 import BriefPanel from "@/components/discovery/BriefPanel";
 import BusinessIntelligencePanel from "@/components/discovery/BusinessIntelligencePanel";
 import { aiStatus } from "@/lib/ai-status";
+import { activeCommandsFromInput, suggestCommands } from "@/lib/chat-commands";
+import { parseIconMarker } from "@/lib/chat-tags";
 import { apiErrorMessage, SERVER_UNAVAILABLE_MESSAGE } from "@/lib/fetch-api";
 import { revealCharCount } from "@/lib/reveal";
 import type { DiscoveryConfig, DiscoveryContextResult, DiscoveryState } from "@/lib/api-types";
@@ -158,6 +161,7 @@ function discoveryStateForAI(state: DiscoveryState | null) {
     existing_systems: items(state.existing_systems),
     technology_opportunities: items(state.technology_opportunities),
     discovery_stage: state.discovery_stage,
+    conversation_summary: state.conversation_summary?.slice(0, 1200) || undefined,
     slots,
   };
 }
@@ -197,6 +201,8 @@ export default function DiscoveryPage() {
   const [starterPaused, setStarterPaused] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
   const [theme, setTheme] = useState<Theme>("light");
+  const [commandIndex, setCommandIndex] = useState(0);
+  const [commandMenuHidden, setCommandMenuHidden] = useState(false);
 
   const atBottomRef = useRef(true);
   const autoScrollRef = useRef(false);
@@ -245,7 +251,17 @@ export default function DiscoveryPage() {
     try {
       const res = await fetch(`/api/python/discovery/config?session_id=${encodeURIComponent(sid)}`);
       if (!res.ok) return;
-      setConfig((await res.json()) as DiscoveryConfig);
+      const data = (await res.json()) as DiscoveryConfig;
+      setConfig(data);
+      // State dari server dipakai bila state lokal belum ada (ganti perangkat / storage bersih).
+      if (!stateRef.current && data.state) {
+        setDiscoveryState(data.state);
+        try {
+          sessionStorage.setItem(`${STATE_KEY}:${sid}`, JSON.stringify(data.state));
+        } catch {
+          /* storage opsional */
+        }
+      }
     } catch {
       /* konfigurasi opsional: UI tetap jalan dengan nilai default */
     }
@@ -371,7 +387,13 @@ export default function DiscoveryPage() {
 
   const history = useMemo(
     () =>
-      messages.filter((m) => m.content.trim()).map((m) => ({ role: m.role, content: m.content })),
+      messages
+        .map((m) => ({
+          role: m.role,
+          // Penanda [[ikon: ...]] dibuang dari transkrip brief, bukan dari percakapan.
+          content: m.role === "assistant" ? parseIconMarker(m.content).text : m.content,
+        }))
+        .filter((m) => m.content.trim()),
     [messages],
   );
 
@@ -394,6 +416,19 @@ export default function DiscoveryPage() {
     }
     return null;
   }, [messages, loading, revealingId]);
+
+  /* Slash command: saran saat mengetik "/..." + mode yang sedang aktif dari input. */
+  const commandSuggestions = useMemo(() => suggestCommands(input), [input]);
+  const activeCommands = useMemo(() => activeCommandsFromInput(input), [input]);
+  const showCommands = commandSuggestions.length > 0 && !commandMenuHidden;
+  const highlightedCommand =
+    commandSuggestions[Math.min(commandIndex, commandSuggestions.length - 1)];
+
+  /* Pilih saran: ganti token "/..." di awal dengan command penuh + spasi. */
+  const pickCommand = useCallback((name: string) => {
+    setInput((prev) => `/${name} ${prev.replace(/^\/[a-zA-Z]*\s*/, "")}`);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }, []);
 
   /* Ekstraksi konteks bisnis: satu panggilan model, dipanggil berkala. */
   const extractContext = useCallback(async () => {
@@ -420,12 +455,12 @@ export default function DiscoveryPage() {
     }
   }, [sessionId]);
 
-  // Turn pertama langsung, lalu tiap 2 turn. Hindari satu LLM call per pesan.
+  // Ekstraksi tiap giliran selesai supaya memori konteks selalu segar.
+  // Satu panggilan model per pesan; `loading`/`revealingId` mencegah tumpang tindih.
   useEffect(() => {
     if (loading || revealingId || !sessionId) return;
     const turn = turnCountRef.current;
     if (turn === 0 || extractedTurnRef.current === turn) return;
-    if (!(turn === 1 || turn % 2 === 0)) return;
     extractedTurnRef.current = turn;
     void extractContext();
   }, [loading, revealingId, sessionId, extractContext]);
@@ -823,14 +858,20 @@ export default function DiscoveryPage() {
             </section>
           ) : (
             <div className="space-y-7">
-              {messages.map((m) =>
-                m.role === "user" ? (
-                  <AnimatedContent key={m.id} className="flex justify-end" y={10} duration={0.32}>
-                    <div className="max-w-[85%] rounded-2xl rounded-br-md border border-[var(--chat-line)] bg-[var(--chat-raised)] px-4 py-2.5 text-[14.5px] leading-[1.6] text-[var(--chat-text)]">
-                      {m.content}
-                    </div>
-                  </AnimatedContent>
-                ) : (
+              {messages.map((m) => {
+                if (m.role === "user") {
+                  return (
+                    <AnimatedContent key={m.id} className="flex justify-end" y={10} duration={0.32}>
+                      <div className="max-w-[85%] rounded-2xl rounded-br-md border border-[var(--chat-line)] bg-[var(--chat-raised)] px-4 py-2.5 text-[14.5px] leading-[1.6] text-[var(--chat-text)]">
+                        {m.content}
+                      </div>
+                    </AnimatedContent>
+                  );
+                }
+                // Penanda [[ikon: ...]] di awal balasan jadi strip chip solid;
+                // sisanya dirender sebagai markdown biasa.
+                const { keys, text } = parseIconMarker(m.content);
+                return (
                   <AnimatedContent
                     key={m.id}
                     className="max-w-[72ch]"
@@ -844,19 +885,20 @@ export default function DiscoveryPage() {
                         ITZ AI | Konsultan
                       </span>
                     </div>
-                    {m.content ? (
+                    <IconStrip keys={keys} />
+                    {text ? (
                       <div
                         className="prose-itz text-[15px] leading-[1.7] text-[var(--chat-secondary)]"
                         data-streaming={m.id === streamingId ? "true" : undefined}
                       >
-                        <Markdown>{m.content}</Markdown>
+                        <Markdown>{text}</Markdown>
                       </div>
                     ) : carriedSuggestions.length === 0 ? (
                       <ITZStreaming trace={m.statusTrace} />
                     ) : null}
                   </AnimatedContent>
-                ),
-              )}
+                );
+              })}
               <div role="status" aria-live="polite" className="sr-only">
                 {loading ? "ITZ AI sedang menyusun jawaban." : ""}
               </div>
@@ -994,17 +1036,89 @@ export default function DiscoveryPage() {
                   {error}
                 </p>
               )}
+              {showCommands && (
+                <ul
+                  role="listbox"
+                  aria-label="Saran command"
+                  className="mb-1.5 max-h-56 overflow-y-auto rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-1 shadow-lg"
+                >
+                  {commandSuggestions.map((c, i) => (
+                    <li key={c.name}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={i === commandIndex}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          pickCommand(c.name);
+                        }}
+                        onMouseEnter={() => setCommandIndex(i)}
+                        className={`flex w-full items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors ${i === commandIndex ? "bg-[var(--chat-raised)]" : "hover:bg-[var(--chat-raised)]"} ${FOCUS}`}
+                      >
+                        <span className="font-mono text-[13px] text-[var(--chat-text)]">
+                          /{c.name}
+                        </span>
+                        <span className="truncate text-[12px] text-[var(--chat-muted)]">
+                          {c.purpose}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {activeCommands.length > 0 && (
+                <p className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[var(--chat-muted)]">
+                  <span>Mode aktif:</span>
+                  {activeCommands.map((name) => (
+                    <span
+                      key={name}
+                      className="rounded-full bg-[var(--chat-raised)] px-2 py-0.5 font-mono text-[11px] text-[var(--chat-text)]"
+                    >
+                      /{name}
+                    </span>
+                  ))}
+                </p>
+              )}
               <div className="flex items-end gap-2 rounded-2xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-2 transition-colors focus-within:border-[var(--chat-accent)]/40 focus-within:bg-[var(--chat-raised)]/40">
                 <textarea
                   ref={textareaRef}
                   value={input}
                   onChange={(e) => {
                     setInput(e.target.value);
+                    setCommandIndex(0);
+                    setCommandMenuHidden(false);
                     const el = e.currentTarget;
                     el.style.height = "auto";
                     el.style.height = `${Math.min(160, el.scrollHeight)}px`;
                   }}
                   onKeyDown={(e) => {
+                    // Menu saran command menangkap panah/Enter/Esc lebih dulu.
+                    if (showCommands) {
+                      if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setCommandIndex((i) => (i + 1) % commandSuggestions.length);
+                        return;
+                      }
+                      if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        setCommandIndex(
+                          (i) => (i - 1 + commandSuggestions.length) % commandSuggestions.length,
+                        );
+                        return;
+                      }
+                      if (e.key === "Escape") {
+                        e.preventDefault();
+                        setCommandMenuHidden(true);
+                        return;
+                      }
+                      if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") {
+                        if (highlightedCommand) {
+                          e.preventDefault();
+                          pickCommand(highlightedCommand.name);
+                          return;
+                        }
+                      }
+                    }
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
                       void send();

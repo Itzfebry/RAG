@@ -127,3 +127,68 @@ class DiscoveryMixin:
         from backend.database.db import DatabaseService
 
         return len(DatabaseService.list_discovery_briefs(limit=500))
+
+    # ── State sesi discovery (bertahan lintas refresh/perangkat) ──────────────
+
+    @staticmethod
+    def _discovery_session_file() -> str:
+        return "discovery_sessions.json"
+
+    @staticmethod
+    def save_discovery_state(session_key: str, state: dict[str, Any]) -> None:
+        """Simpan state discovery per sesi (best-effort; jangan gagalkan request)."""
+        from backend.database.db import (
+            DatabaseService,
+            _read_local_json,
+            _write_local_json,
+            logger,
+            supabase_client,
+        )
+
+        key = str(session_key or "").strip()
+        if not key or not isinstance(state, dict):
+            return
+        row = {"session_key": key, "state": state, "updated_at": datetime.now().isoformat()}
+        if supabase_client:
+            try:
+                supabase_client.table("discovery_sessions").upsert(row, on_conflict="session_key").execute()
+                return
+            except Exception as e:
+                logger.warning(f"[discovery] gagal simpan state sesi: {e}")
+        rows = _read_local_json(DatabaseService._discovery_session_file(), [])
+        for r in rows:
+            if str(r.get("session_key")) == key:
+                r.update(row)
+                break
+        else:
+            rows.append(row)
+        _write_local_json(DatabaseService._discovery_session_file(), rows[-500:])
+
+    @staticmethod
+    def get_discovery_state(session_key: str) -> dict[str, Any] | None:
+        """Ambil state discovery tersimpan untuk sesi; None bila tidak ada."""
+        from backend.database.db import DatabaseService, _read_local_json, logger, supabase_client
+
+        key = str(session_key or "").strip()
+        if not key:
+            return None
+        if supabase_client:
+            try:
+                res = (
+                    supabase_client.table("discovery_sessions")
+                    .select("state")
+                    .eq("session_key", key)
+                    .limit(1)
+                    .execute()
+                )
+                if res.data:
+                    state = res.data[0].get("state")
+                    return state if isinstance(state, dict) else None
+                return None
+            except Exception as e:
+                logger.warning(f"[discovery] gagal baca state sesi: {e}")
+        for r in _read_local_json(DatabaseService._discovery_session_file(), []):
+            if str(r.get("session_key")) == key:
+                state = r.get("state")
+                return state if isinstance(state, dict) else None
+        return None

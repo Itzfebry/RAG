@@ -131,6 +131,62 @@ def test_vector_scores_are_rounded_and_titled(monkeypatch):
     assert [c["title"] for c in out["chunks"]] == ["Satu", "Dua"]
 
 
+# ── Query rewrite untuk follow-up ────────────────────────────────────────
+
+
+def test_retrieval_query_merges_context_for_followup():
+    from backend.knowledge.context_builder import _retrieval_query
+
+    history = [
+        {"role": "user", "content": "Berapa harga paket chatbot WhatsApp?"},
+        {"role": "assistant", "content": "Paket chatbot mulai dari Rp15 juta."},
+    ]
+    out = _retrieval_query("kalau paket yang tadi berapa?", history)
+
+    assert "chatbot WhatsApp" in out
+    assert "kalau paket yang tadi berapa?" in out
+
+
+def test_retrieval_query_keeps_standalone_long_query():
+    from backend.knowledge.context_builder import _retrieval_query
+
+    q = "Bagaimana cara mengintegrasikan pembayaran dengan aplikasi kasir toko yang sudah ada"
+    assert _retrieval_query(q, [{"role": "user", "content": "halo"}]) == q
+
+
+def test_bounded_retrieval_falls_back_on_timeout(monkeypatch):
+    """Cold-start lambat tak boleh menahan balasan: lewat batas → konteks kosong."""
+    import time as _t
+
+    import backend.knowledge.context_builder as cb
+
+    monkeypatch.setattr(cb, "_RETRIEVAL_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(
+        cb,
+        "retrieve_context",
+        lambda *_a, **_k: (_t.sleep(0.3) or {"chunks": [{"content": "x"}], "method": "vector"}),
+    )
+
+    out = cb._retrieve_with_timeout("q", [], 4, None, None)
+
+    assert out["chunks"] == []
+    assert out["method"] == "timeout"
+
+
+def test_bounded_retrieval_returns_fast_result(monkeypatch):
+    import backend.knowledge.context_builder as cb
+
+    monkeypatch.setattr(
+        cb,
+        "retrieve_context",
+        lambda *_a, **_k: {"chunks": [{"content": "x"}], "method": "vector", "threshold": 0.5},
+    )
+
+    out = cb._retrieve_with_timeout("q", [], 4, None, None)
+
+    assert out["method"] == "vector"
+
+
 # ── Brief ────────────────────────────────────────────────────────────────
 
 
@@ -349,6 +405,66 @@ def test_discovery_prompt_includes_manual_panel_data():
     # State kosong tidak menambah bagian apa pun.
     empty = _build_discovery_prompt({"name": "ITZ AI"}, "", {})
     assert "Berkas kerja klien" not in empty
+
+
+# ── State sesi di server ─────────────────────────────────────────────────
+
+
+def test_discovery_state_round_trip_local_fallback(monkeypatch):
+    import backend.database.db as db
+
+    store: dict[str, list] = {"rows": []}
+    monkeypatch.setattr(db, "supabase_client", None)
+    monkeypatch.setattr(db, "_read_local_json", lambda _f, _d: list(store["rows"]))
+    monkeypatch.setattr(db, "_write_local_json", lambda _f, rows: store.update(rows=rows))
+
+    state = {"discovery_stage": "problem_identified", "note": "bertahan di server"}
+    db.DatabaseService.save_discovery_state("sesi-uji-123", state)
+
+    assert db.DatabaseService.get_discovery_state("sesi-uji-123") == state
+    assert db.DatabaseService.get_discovery_state("sesi-lain") is None
+
+
+def test_normalize_carries_conversation_summary_forward():
+    """Ringkasan berjalan: nilai baru menang, hilang → pakai yang lama."""
+    prev = _normalize_discovery_state(
+        {}, {"conversation_summary": "Klien menjual kopi, 300 pesan/hari."}
+    )
+    assert "300 pesan" in prev["conversation_summary"]
+
+    merged = _normalize_discovery_state({"conversation_summary": "Klien kopi; tiga cabang."}, prev)
+    assert merged["conversation_summary"] == "Klien kopi; tiga cabang."
+
+    kept = _normalize_discovery_state({}, prev)
+    assert kept["conversation_summary"] == "Klien menjual kopi, 300 pesan/hari."
+
+
+def test_extract_discovery_state_carries_previous_summary(monkeypatch):
+    """Ringkasan lama harus ikut masuk ke prompt ekstraksi, bukan hilang."""
+    import asyncio
+    import json as _json
+
+    import backend.api.discovery as disc
+
+    captured: dict = {}
+
+    async def fake_complete(messages, **_kw):
+        captured["messages"] = messages
+        return _json.dumps({"conversation_summary": "ringkas baru"})
+
+    monkeypatch.setattr(disc.agent_orchestrator, "complete", fake_complete)
+
+    out = asyncio.run(
+        disc._extract_discovery_state(
+            [{"role": "user", "content": "halo"}, {"role": "assistant", "content": "hai"}],
+            "Klien kopi, 300 pesan/hari.",
+        )
+    )
+
+    user_msg = captured["messages"][-1]["content"]
+    assert "Ringkasan sebelumnya" in user_msg
+    assert "300 pesan" in user_msg
+    assert out == {"conversation_summary": "ringkas baru"}
 
 
 # ── Session id & pembatas ────────────────────────────────────────────────

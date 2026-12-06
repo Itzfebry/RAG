@@ -300,6 +300,9 @@ def test_consultant_prompt_contains_v2_guardrails_and_few_shots():
         "Klien: saya punya coffee shop",
         "Klien: Ini password admin kami",
         "Klien: Bisa bantu urus izin usaha saya",
+        "[[ikon:",
+        "Label konteks",
+        "inventory",
     ):
         assert phrase.lower() in prompt.lower(), phrase
     assert "{brand}" not in prompt
