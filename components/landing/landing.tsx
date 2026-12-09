@@ -75,7 +75,7 @@ const FLOW = [
     input: "Masalah",
     output: "Scope",
     img: "/landing/spectral-streaks.webp",
-    body: "Pemetaan masalah, data, dan target. Menentukan apa yang layak dibangun lebih dulu.",
+    body: "Kami petakan masalah, data, dan target lebih dulu, supaya jelas apa yang layak dibangun.",
   },
   {
     icon: Network,
@@ -93,7 +93,7 @@ const FLOW = [
     input: "Rancangan",
     output: "Demo",
     img: "/landing/iridescent-waves.webp",
-    body: "Pembangunan bertahap dengan demo yang bisa dicoba, bukan laporan yang tak bisa diuji.",
+    body: "Kami bangun bertahap, dan tiap tahap menghasilkan demo yang bisa langsung dicoba.",
   },
   {
     icon: Gauge,
@@ -102,7 +102,7 @@ const FLOW = [
     input: "Demo",
     output: "Produksi",
     img: "/image/section_masalah.webp",
-    body: "Deploy, kuota, pemantauan biaya, dan serah terima. Satu pekerjaan, satu tanggung jawab.",
+    body: "Kami deploy, pasang kuota, pantau biaya, lalu serahkan seluruh pekerjaan; satu pekerjaan, satu penanggung jawab.",
   },
 ];
 
@@ -111,7 +111,7 @@ const CAPABILITIES = [
     icon: MessagesSquare,
     step: "01",
     title: "AI Chatbot",
-    body: "Antarmuka percakapan dengan identitas, gaya komunikasi, dan instruksi sendiri, di web, WhatsApp, atau Telegram.",
+    body: "Chatbot dengan identitas, gaya bicara, dan instruksi tersendiri, siap dipasang di web, WhatsApp, atau Telegram.",
     img: "/landing/layanan-chatbot.webp",
   },
   {
@@ -132,7 +132,7 @@ const CAPABILITIES = [
     icon: Bot,
     step: "04",
     title: "AI Agent",
-    body: "Satu agen yang tahu kapan harus bertanya, kapan memakai tool, dan kapan berhenti sebelum salah langkah.",
+    body: "Agen yang memutuskan sendiri kapan perlu bertanya, kapan memanggil tool, dan kapan berhenti.",
     img: "/landing/layanan-agent.webp",
   },
   {
@@ -146,7 +146,7 @@ const CAPABILITIES = [
     icon: Wrench,
     step: "06",
     title: "AI API Integration",
-    body: "AI ditempel ke sistem yang sudah berjalan lewat REST, webhook, atau konektor. Tanpa membongkar aplikasi lama.",
+    body: "AI disambungkan ke sistem yang sudah berjalan lewat REST, webhook, atau konektor, tanpa perlu membongkar aplikasi lama.",
     img: "/landing/layanan-api.webp",
   },
 ];
@@ -256,7 +256,7 @@ const PROJECTS = [
   {
     name: "UMKM-AI",
     tag: "Platform keuangan & analisis bisnis",
-    body: "Pencatatan transaksi, utang-piutang, laporan dengan ekspor CSV/Excel/PDF, dan AI Finance Analyst yang menjelaskan kondisi bisnis dari angka aktual, bukan tebakan.",
+    body: "Pencatatan transaksi, utang-piutang, laporan dengan ekspor CSV/Excel/PDF, dan AI Finance Analyst yang membaca kondisi bisnis langsung dari angka aktual.",
     stack: "Next.js 15, Drizzle, PostgreSQL, Auth.js, Cloudflare R2",
     image: "/landing/project-umkmai.png",
     poster: "linear-gradient(135deg, #4c1d95 0%, #7c3aed 45%, #22d3ee 100%)",
@@ -264,7 +264,7 @@ const PROJECTS = [
   {
     name: "Axtra",
     tag: "AI Agent & Orchestrator multi-model di Telegram",
-    body: "Chat multi-mode dengan memori personal yang dicari secara semantik, multi-provider LLM, riset web, generated image, jurnal, jadwal, PWA + Telegram, dan beranda orchestrator.",
+    body: "Chat multi-mode dengan memori personal yang dicari secara semantik, multi-provider LLM, riset web, pembuatan gambar, jurnal, jadwal, PWA + Telegram, dan beranda orchestrator.",
     stack: "Next.js, FastAPI, Supabase + pgvector",
     image: "/landing/project-axtra.png",
     poster: "linear-gradient(135deg, #1e1b4b 0%, #4338ca 48%, #d946ef 100%)",
@@ -290,7 +290,7 @@ const FAQ = [
   },
   {
     q: "Bagaimana biaya bulanannya?",
-    a: "Komponen terbesar adalah pemakaian model. Dikendalikan dengan kuota harian, cache hasil, pemilihan model per kebutuhan, dan laporan token per model.",
+    a: "Komponen terbesar adalah pemakaian model, dan itu bisa ditekan lewat kuota harian, cache hasil, pemilihan model per kebutuhan, serta laporan token per model.",
   },
   {
     q: "Seberapa aman data diproses?",
@@ -921,7 +921,7 @@ export default function Landing() {
           <Link href="/" className="text-[15px] font-semibold">
             ITZ AI
           </Link>
-          <div className="ml-auto mr-16 flex items-center gap-8">
+          <div className="ml-auto flex items-center gap-8">
             {NAV.map((item) => (
               <a
                 key={item.href}
@@ -932,14 +932,6 @@ export default function Landing() {
                 {item.label}
               </a>
             ))}
-          </div>
-          <div className="flex items-center gap-3">
-            <a
-              href={CONTACT}
-              className="inline-flex h-9 items-center rounded-full bg-[#fafafa] px-4 text-[13px] font-medium text-[#05060a] transition-transform hover:scale-[1.03]"
-            >
-              Mulai
-            </a>
           </div>
         </nav>
         <div className="lg:hidden">
@@ -962,7 +954,6 @@ export default function Landing() {
                 ],
               },
             ]}
-            cta={{ label: "Mulai", href: CONTACT }}
             theme="dark"
             surface="glass"
             maxWidth={1320}
@@ -1025,8 +1016,8 @@ export default function Landing() {
             Hadirkan Kecerdasan AI ke dalam Bisnis Anda.
           </h1>
           <p className={`${BODY} mx-auto mt-5 max-w-[54ch]`}>
-            Integrasikan AI ke aplikasi Anda dan bangun solusi digital baru berbasis AI. Dari AI
-            integration hingga custom AI application development.
+            Sambungkan AI ke aplikasi Anda, atau bangun aplikasi baru yang berdiri di atasnya,
+            sesuai kebutuhan integrasi maupun pengembangan khusus bisnis Anda.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <span className="js-magnet inline-flex">
@@ -1160,13 +1151,13 @@ export default function Landing() {
           <div className="mt-14">
             <div className="js-masalah-lines mx-auto max-w-[62ch] space-y-5 text-center text-[18px] leading-[1.75] text-white/60 md:text-[19px]">
               <p>
-                Banyak bisnis menghadapi tantangan dalam mengelola operasional, informasi, dan
-                integrasi sistem. Di tengah perkembangan industri, efisiensi dan otomatisasi menjadi
-                kebutuhan utama.
+                Mengelola operasional dan menyatukan informasi dari banyak sistem terasa makin
+                berat bila dikerjakan manual, sementara pekerjaan berulang terus menyita waktu tim
+                setiap hari.
               </p>
               <p className="text-white/80">
                 <ShinyText
-                  text="ITZ AI hadir sebagai solusi integrasi AI untuk bisnis."
+                  text="ITZ AI menyatukan AI dengan sistem bisnis Anda."
                   className="font-semibold"
                   color="#dfe3ea"
                   shineColor="#ffffff"
@@ -1178,9 +1169,8 @@ export default function Landing() {
                 />
               </p>
               <p>
-                Kami membantu mengintegrasikan AI ke dalam sistem yang sudah ada maupun membangun
-                aplikasi digital berbasis AI, menciptakan workflow yang lebih cerdas, efisien, dan
-                adaptif.
+                Kami menyambungkan AI ke sistem yang sudah berjalan atau membangun aplikasi baru
+                berbasis AI, supaya alur kerja jadi lebih cepat dan tidak lagi dikerjakan manual.
               </p>
             </div>
           </div>
@@ -1192,9 +1182,9 @@ export default function Landing() {
         <div className="mx-auto max-w-[860px] text-center">
           <h2 className={`${H2} mt-5`}>Apa yang bisa ITZ AI lakukan.</h2>
           <p className="mx-auto mt-5 max-w-[62ch] text-center text-[18px] leading-[1.75] text-white/60 md:text-[19px]">
-            Layanan kami mencakup perancangan hingga penerapan solusi AI, mulai dari chatbot dan
-            basis pengetahuan, otomasi proses bisnis, integrasi API, serta sistem multi-agen. Setiap
-            layanan disesuaikan dengan kebutuhan dan kematangan sistem yang Anda miliki.
+            Layanan kami merancang sekaligus menerapkan solusi AI: chatbot, basis pengetahuan,
+            otomasi proses bisnis, integrasi API, sampai sistem multi-agen. Semuanya disesuaikan
+            dengan kebutuhan dan kesiapan sistem yang Anda miliki.
           </p>
         </div>
         <div className="js-layanan-pop mt-14">
@@ -1242,7 +1232,7 @@ export default function Landing() {
           <div className="mx-auto max-w-[760px] text-center">
             <h2 className={`${H2}`}>Empat langkah, satu alur.</h2>
             <p className="mx-auto mt-5 max-w-[62ch] text-center text-[18px] leading-[1.75] text-white/60 md:text-[19px]">
-              Proses yang sama untuk setiap pekerjaan. Tidak ada lompatan dari ide ke produksi.
+              Tiap pekerjaan lewat proses yang sama, tanpa lompatan dari ide ke produksi.
             </p>
           </div>
 
@@ -1343,7 +1333,8 @@ export default function Landing() {
           <div className="mx-auto max-w-[720px] text-center">
             <h2 className={H2}>Integrasikan AI ke dalam aplikasi Anda.</h2>
             <p className="mx-auto mt-5 max-w-[62ch] text-center text-[18px] leading-[1.75] text-white/60 md:text-[19px]">
-              Dari chat, dokumen, hingga pembayaran, integrasikan AI ke seluruh alat kerja Anda.
+              Sambungkan AI ke chat, dokumen, sampai pembayaran, supaya seluruh alat kerja Anda
+              terhubung.
             </p>
           </div>
           <div className="mt-12 md:mt-16">
@@ -1465,7 +1456,7 @@ export default function Landing() {
             </span>
           </div>
           <p className="relative mt-5 font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">
-            Tanpa komitmen, bukan sales call
+            Tanpa komitmen, tanpa sales call
           </p>
         </div>
       </section>
@@ -1478,8 +1469,7 @@ export default function Landing() {
           <div>
             <div className="text-[15px] font-semibold">ITZ AI</div>
             <p className="mt-4 max-w-[28ch] text-[13px] leading-[1.7] text-white/45">
-              AI yang menempel ke sistem dan cara kerja sehari-hari, bukan demo yang berhenti di
-              presentasi.
+              AI yang menyatu dengan sistem dan cara kerja sehari-hari, sampai benar-benar dipakai.
             </p>
           </div>
           <div>

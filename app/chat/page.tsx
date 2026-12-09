@@ -1152,9 +1152,6 @@ export default function DiscoveryPage() {
                   </button>
                 )}
               </div>
-              <p className="mt-2 text-center text-[12px] text-[var(--chat-muted)]">
-                Jawaban bisa keliru. Estimasi bersifat kasar, bukan penawaran resmi.
-              </p>
             </div>
           </div>
         </main>
