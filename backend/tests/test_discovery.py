@@ -49,7 +49,7 @@ def test_discovery_prompt_uses_consultant_core_and_hides_internal_jargon():
 def test_business_rules_inject_brand_without_leftover_placeholder():
     rules = BUSINESS_CONSULTING_RULES.format(brand="ITZ AI")
 
-    assert "anggota tim ITZ AI" in rules
+    assert "tim ITZ AI" in rules
     assert "{brand}" not in rules
     assert "emoji" in rules
     assert "Aturan keras" not in rules  # aturan keras khusus mode discovery

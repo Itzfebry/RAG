@@ -243,13 +243,11 @@ def test_consulting_rules_encode_discovery_and_feasibility_flow():
 
     rules = BUSINESS_CONSULTING_RULES.format(brand="ITZ")
     for section in (
-        "Discovery: Pahami Sebelum Menyarankan",
-        "Pemetaan Kebutuhan ke Teknologi",
-        "Uji Kelayakan Sebelum Solusi Final",
-        "Integritas Proposal",
-        "terkonfirmasi, asumsi, dan belum diketahui",
-        "Human handover",
-        "Jangan tanya lagi jumlah cabang",
+        "Identitas & Prinsip Konsultasi",
+        "Diagnosis sebelum teknologi",
+        "fakta terkonfirmasi, asumsi, hipotesis, dan rekomendasi",
+        "Jangan mengarang ketersediaan API, timeline, atau biaya",
+        "Kesinambungan Percakapan",
     ):
         assert section in rules, section
 
@@ -260,12 +258,10 @@ def test_consulting_rules_gate_premature_analysis_on_intent():
 
     rules = BUSINESS_CONSULTING_RULES.format(brand="ITZ")
     for phrase in (
-        "Kenali Maksud Dulu (Intent)",
-        "Niat membangun sesuatu",
-        "TIDAK berarti bisnis klien bermasalah",
-        "Sudut pandang bukan proposal: jangan menyusun arsitektur, stack teknologi, tabel KPI, atau roadmap",
-        "DENGAR → KLARIFIKASI → DISCOVERY",
-        "Jangan mengarang baseline atau target angka",
+        "Kenali maksud klien dulu",
+        "discovery bisnis, analisis proses, konsultasi arsitektur, atau proposal",
+        "Jangan mengarang masalah bisnis",
+        "belum ditetapkan",
     ):
         assert phrase in rules, phrase
 
@@ -294,7 +290,7 @@ def test_continuity_rules_prevent_repeated_questions():
         "Dilarang menanyakan substansi yang sama",
         "Setiap balasan harus membawa percakapan maju",
         "Sebut alasan dan konsekuensi secara singkat",
-        "Jangan memaksa keputusan",
+        "jangan memaksa keputusan",
     ):
         assert phrase in rules, phrase
 
