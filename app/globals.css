@@ -566,23 +566,26 @@
   }
 }
 
-/* landing: FAQ buka/tutup — hanya fade + geser (GPU), tinggi snap sekali (tanpa reflow per frame) */
-@keyframes faq-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+/* landing: FAQ buka/tutup dianimasikan native lewat ::details-content —
+   tanpa JS per frame. Browser tanpa dukungan hanya "snap" (tetap benar). */
+.faq-list {
+  interpolate-size: allow-keywords;
 }
-details[open] > .js-faq-body {
-  animation: faq-in 0.22s ease-out;
+.faq-item::details-content {
+  content-visibility: hidden;
+  block-size: 0;
+  overflow: clip;
+  transition:
+    content-visibility 0.26s allow-discrete,
+    block-size 0.26s ease;
+}
+.faq-item[open]::details-content {
+  content-visibility: visible;
+  block-size: auto;
 }
 @media (prefers-reduced-motion: reduce) {
-  details[open] > .js-faq-body {
-    animation: none;
+  .faq-item::details-content {
+    transition: none;
   }
 }
 
@@ -738,16 +741,16 @@ body:has(.chat-field[data-theme="dark"]) {
 
 /* Tema gelap: graphite hangat Claude, aksen clay sama. */
 .chat-field[data-theme="dark"] {
-  --chat-grain: 0.06;
-  --chat-bg: #262624;
-  --chat-card: #30302e;
-  --chat-raised: #3a3a38;
-  --chat-line: rgba(250, 249, 245, 0.1);
-  --chat-text: #f5f4ef;
-  --chat-secondary: #c2c0b6;
-  --chat-muted: #a5a29a;
-  --chat-accent: #d97757;
-  --chat-accent-ink: #e09274;
+  --chat-grain: 0.04;
+  --chat-bg: #05060a;
+  --chat-card: #0c0e16;
+  --chat-raised: #141722;
+  --chat-line: rgba(255, 255, 255, 0.1);
+  --chat-text: #fafafa;
+  --chat-secondary: rgba(250, 250, 250, 0.72);
+  --chat-muted: rgba(250, 250, 250, 0.48);
+  --chat-accent: #7dd3fc;
+  --chat-accent-ink: #bae6fd;
   --chat-danger: #fca5a5;
   --chat-danger-bg: rgba(248, 113, 113, 0.12);
   --chat-danger-line: rgba(248, 113, 113, 0.3);

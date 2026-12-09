@@ -52,6 +52,7 @@ const NAV = [
   { href: "#masalah", label: "Masalah" },
   { href: "#kenali", label: "Layanan" },
   { href: "#cara-kerja", label: "Cara Kerja" },
+  { href: "#integrasi", label: "Integrasi" },
   { href: "#karya", label: "Project" },
   { href: "#faq", label: "FAQ" },
 ];
@@ -281,28 +282,28 @@ const PROJECTS = [
 
 const FAQ = [
   {
-    q: "Data saya masih berantakan. Bisa mulai dari situ?",
-    a: "Bisa, justru di situ nilainya. Kita mulai dari yang ada: dokumen, spreadsheet, catatan, riwayat percakapan. Data yang belum lengkap bukan alasan menunggu.",
+    q: "Data kami masih berantakan. Bisa mulai dari situ?",
+    a: "Justru dari situ paling sering dimulai. Dokumen, spreadsheet, catatan, sampai riwayat percakapan bisa jadi bahan awal. Data yang belum rapi bukan alasan untuk menunda langkah yang sudah jelas.",
   },
   {
-    q: "Apakah harus mengganti sistem yang sekarang?",
-    a: "Tidak. AI ditempel ke sistem yang sudah jalan lewat API, konektor, atau webhook. Antarmuka baru opsional.",
+    q: "Apakah sistem yang sekarang harus diganti?",
+    a: "Tidak. AI disambungkan ke sistem yang sudah jalan lewat API, konektor, atau webhook, dan antarmuka baru hanya dibuat kalau memang perlu.",
   },
   {
-    q: "Bagaimana biaya bulanannya?",
-    a: "Komponen terbesar adalah pemakaian model, dan itu bisa ditekan lewat kuota harian, cache hasil, pemilihan model per kebutuhan, serta laporan token per model.",
+    q: "Berapa biaya bulanannya?",
+    a: "Pemakaian model jadi komponen terbesar. Biaya itu dikendalikan lewat kuota harian, cache hasil, pemilihan model per kebutuhan, serta laporan token per model.",
   },
   {
-    q: "Seberapa aman data diproses?",
-    a: "Akses dibatasi per peran, aktivitas admin tercatat di audit log, kunci akses model dienkripsi di server, dan permintaan dibatasi rate limit. Bisa ditempatkan di akun cloud milikmu sendiri.",
+    q: "Seberapa aman data kami diproses?",
+    a: "Akses dibatasi per peran, aktivitas admin tercatat di audit log, kunci akses model dienkripsi di server, dan permintaan dibatasi rate limit. Sistem juga bisa ditempatkan di akun cloud milik Anda sendiri.",
   },
   {
     q: "Modelnya bisa diganti nanti?",
-    a: "Bisa. Sistem dibangun di atas API kompatibel OpenAI, jadi Groq, OpenAI, Gemini, OpenRouter, Cloudflare, sampai model yang di-host sendiri bisa dipakai tanpa membongkar aplikasi.",
+    a: "Bisa. Sistem dibangun di atas API yang kompatibel dengan OpenAI, jadi Groq, OpenAI, Gemini, OpenRouter, Cloudflare, bahkan model yang di-host sendiri bisa dipakai tanpa membongkar aplikasi.",
   },
   {
     q: "Berapa lama pengerjaannya?",
-    a: "Tergantung cakupan. Chatbot di atas data yang sudah ada jauh lebih cepat daripada orchestrator yang menyentuh beberapa sistem sekaligus.",
+    a: "Bergantung cakupan. Chatbot di atas data yang sudah tersedia jauh lebih cepat dibanding orchestrator yang menyentuh beberapa sistem sekaligus.",
   },
 ];
 
@@ -1317,7 +1318,10 @@ export default function Landing() {
       </section>
 
       {/* 5b · Integrasi: peta orbit — latar luar angkasa full-bleed */}
-      <section className="relative isolate overflow-hidden py-20 md:py-28">
+      <section
+        id="integrasi"
+        className="relative isolate scroll-mt-28 overflow-hidden py-20 md:py-28"
+      >
         {/* Bintang + gelap pekat, melebar sampai tepi kiri/kanan halaman. */}
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
           <Stars />
@@ -1419,9 +1423,9 @@ export default function Landing() {
       <section id="faq" className="scroll-mt-28 border-y border-white/[0.08] py-20 md:py-28">
         <div className={NARROW}>
           <h2 className={`${H2} text-center`}>Kami punya jawabannya.</h2>
-          <div className="js-reveal mt-10">
+          <div className="js-reveal faq-list mt-10">
             {FAQ.map(({ q, a }) => (
-              <details key={q} className="group border-b border-white/[0.08]">
+              <details key={q} name="faq" className="faq-item group border-b border-white/[0.08]">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-[16px] marker:hidden [&::-webkit-details-marker]:hidden">
                   <span className="text-white/90 transition-colors group-hover:text-white">
                     {q}
@@ -1431,7 +1435,7 @@ export default function Landing() {
                     strokeWidth={1.7}
                   />
                 </summary>
-                <p className="js-faq-body pb-5 text-[15px] leading-[1.65] text-white/60">{a}</p>
+                <p className="pb-5 text-[15px] leading-[1.65] text-white/60">{a}</p>
               </details>
             ))}
           </div>
@@ -1513,6 +1517,34 @@ export default function Landing() {
                   Discovery
                 </Link>
               </li>
+            </ul>
+          </div>
+        </div>
+
+        {/* Logo mitra: merek berwarna agar footer tidak monoton */}
+        <div className="border-t border-white/[0.07] py-8">
+          <div
+            className={`${SHELL} flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between`}
+          >
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/35">
+              Terhubung dengan alat kerja Anda
+            </p>
+            <ul className="flex flex-wrap items-center gap-x-6 gap-y-4">
+              {INTEGRATIONS.map((item) =>
+                item.logo ? (
+                  <li key={item.name}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={item.logo}
+                      alt={item.name}
+                      width={26}
+                      height={26}
+                      loading="lazy"
+                      className="h-[26px] w-[26px] opacity-90 transition-transform duration-300 hover:scale-110"
+                    />
+                  </li>
+                ) : null,
+              )}
             </ul>
           </div>
         </div>
