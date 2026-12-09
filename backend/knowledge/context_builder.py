@@ -319,11 +319,58 @@ BUSINESS_CONSULTING_RULES = """
 """
 
 
+def _build_user_profile_block(user_profile: dict | None) -> str:
+    """Susun blok profil pengguna (nama, tujuan, gaya respons, sapaan awal)."""
+    if not user_profile:
+        return ""
+    uname = str(user_profile.get("display_name") or "").strip()
+    ugoal = str(user_profile.get("goal") or "").strip()
+    ustyle_id = str(user_profile.get("style_id") or "").strip()
+    ugender = str(user_profile.get("gender") or "").strip()
+    first_chat = bool(user_profile.get("first_chat"))
+
+    profile_lines = []
+    if uname:
+        profile_lines.append(f"Nama pengguna: {uname}")
+    if ugender:
+        gender_map = {"male": "Laki-laki", "female": "Perempuan", "other": "Lainnya"}
+        profile_lines.append(f"Gender pengguna: {gender_map.get(ugender, ugender)}")
+    if ugoal:
+        profile_lines.append(f"Tujuan pengguna memakai ITZ AI: {ugoal}")
+        profile_lines.append("Manfaatkan tujuan tersebut untuk menjawab lebih relevan dan terarah.")
+    if first_chat and uname:
+        profile_lines.append(
+            f'Ini chat pertama pengguna: awali jawaban dengan sapaan singkat yang hangat menyebut namanya (contoh: "Halo {uname}!").'
+        )
+
+    style_prompt = ""
+    if ustyle_id:
+        try:
+            styles_cfg = DatabaseService.get_config_table("response_styles")
+            for s in styles_cfg.get("styles") or []:
+                if isinstance(s, dict) and str(s.get("id")) == ustyle_id:
+                    style_prompt = str(s.get("prompt") or "").strip()
+                    break
+        except Exception:
+            style_prompt = ""
+    if style_prompt:
+        profile_lines.append(
+            "Gaya respons pilihan pengguna (ikuti gaya ini tanpa mengorbankan akurasi fakta atau ketepatan teknis):"
+        )
+        profile_lines.append(style_prompt)
+
+    if not profile_lines:
+        return ""
+    return "\n# User Profile (konteks pengguna saat ini)\n" + "\n".join(profile_lines) + "\n"
+
+
 def _build_discovery_prompt(
     identity: dict,
     relevant_knowledge: str,
     discovery_state: dict | None = None,
     command_names: list[str] | None = None,
+    user_profile: dict | None = None,
+    comm: dict | None = None,
 ) -> str:
     """System prompt untuk sesi discovery publik (mode konsultan agensi).
 
@@ -331,8 +378,9 @@ def _build_discovery_prompt(
     statis. `relevant_knowledge` = chunk knowledge base yang lolos ambang (bisa
     kosong), ditempel sebagai konteks tambahan bila ada.
 
-    `discovery_state` = isi panel "Berkas kerja" yang diisi manual klien. Ikut
-    ditempel agar konsultan tidak menanyakan ulang data yang sudah ada.
+    `discovery_state` = isi panel "Berkas kerja" yang diisi manual klien.
+    `user_profile` & `comm` = preferensi pengguna/komunikasi (tidak menimpa
+    akurasi fakta atau ketepatan teknis).
     `command_names` = slash command aktif, disisipkan sebagai mode instruksi.
     """
     try:
@@ -344,6 +392,15 @@ def _build_discovery_prompt(
     if extra.startswith("Tidak ada knowledge"):
         extra = ""
     prompt = build_consultant_prompt(identity, extra)
+    if comm:
+        tone = str(comm.get("tone") or "").strip()
+        lang = str(comm.get("primary_language") or "").strip()
+        comm_parts = [p for p in (f"Bahasa utama: {lang}" if lang else "", f"Nada: {tone}" if tone else "") if p]
+        if comm_parts:
+            prompt = f"{prompt}\n\n# Preferensi Komunikasi\n" + "\n".join(comm_parts)
+    profile_block = _build_user_profile_block(user_profile).strip()
+    if profile_block:
+        prompt = f"{prompt}\n\n{profile_block}"
     state_block = client_state_block(discovery_state)
     if state_block:
         prompt = f"{prompt}\n\n{state_block}"
@@ -392,14 +449,19 @@ def build_system_prompt(
         match_count = int(rag_cfg.get("rag_match_count_short", 6))
         if len(query.split()) > 15:
             match_count = int(rag_cfg.get("rag_match_count_long", 8))
-        result = _retrieve_with_timeout(
-            query, session_history, match_count, threshold_override, knowledge_scope
-        )
+        result = _retrieve_with_timeout(query, session_history, match_count, threshold_override, knowledge_scope)
         if trace_out is not None:
             trace_out.update(trace_from_result(result, match_count))
         chunks = _unique_chunks(result)
         relevant_knowledge = "\n\n".join(chunks) if chunks else ""
-        return _build_discovery_prompt(identity, relevant_knowledge, discovery_state, command_names)
+        return _build_discovery_prompt(
+            identity,
+            relevant_knowledge,
+            discovery_state,
+            command_names,
+            user_profile=user_profile,
+            comm=comm,
+        )
 
     # Prompt Compression & Caching logic
     rag_cfg = DatabaseService.get_app_settings()
@@ -448,46 +510,7 @@ def build_system_prompt(
         length_constraint = "\n- Balance conciseness with completeness: cover every part of the question."
 
     # ── Profil user (nama, tujuan, gaya respons pilihan user) ──
-    user_profile_block = ""
-    if user_profile:
-        uname = str(user_profile.get("display_name") or "").strip()
-        ugoal = str(user_profile.get("goal") or "").strip()
-        ustyle_id = str(user_profile.get("style_id") or "").strip()
-        ugender = str(user_profile.get("gender") or "").strip()
-        first_chat = bool(user_profile.get("first_chat"))
-
-        profile_lines = []
-        if uname:
-            profile_lines.append(f"Nama pengguna: {uname}")
-        if ugender:
-            gender_map = {"male": "Laki-laki", "female": "Perempuan", "other": "Lainnya"}
-            profile_lines.append(f"Gender pengguna: {gender_map.get(ugender, ugender)}")
-        if ugoal:
-            profile_lines.append(f"Tujuan pengguna memakai ITZ AI: {ugoal}")
-            profile_lines.append("Manfaatkan tujuan tersebut untuk menjawab lebih relevan dan terarah.")
-        if first_chat and uname:
-            profile_lines.append(
-                f'Ini chat pertama pengguna: awali jawaban dengan sapaan singkat yang hangat menyebut namanya (contoh: "Halo {uname}!").'
-            )
-
-        style_prompt = ""
-        if ustyle_id:
-            try:
-                styles_cfg = DatabaseService.get_config_table("response_styles")
-                for s in styles_cfg.get("styles") or []:
-                    if isinstance(s, dict) and str(s.get("id")) == ustyle_id:
-                        style_prompt = str(s.get("prompt") or "").strip()
-                        break
-            except Exception:
-                style_prompt = ""
-        if style_prompt:
-            profile_lines.append(
-                "Gaya respons yang dipilih pengguna (ikuti gaya ini saat menjawab, tidak menggantikan aturan inti di bawah):"
-            )
-            profile_lines.append(style_prompt)
-
-        if profile_lines:
-            user_profile_block = "\n# User Profile (konteks pengguna saat ini)\n" + "\n".join(profile_lines) + "\n"
+    user_profile_block = _build_user_profile_block(user_profile)
 
     # ── Dokumen terlampir (disimpan server-side, dimuat per turn) ──
     # Isi dokumen ditempel di pesan user terakhir (lihat `_build_openai_messages`);

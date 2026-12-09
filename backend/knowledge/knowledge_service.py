@@ -98,7 +98,7 @@ def validate_embedding_config() -> None:
     diam-diam jatuh ke keyword fallback.
     """
     expected = _PROVIDER_DIMS.get(EMBEDDING_PROVIDER)
-    if expected is not None and EMBEDDING_DIM != expected:
+    if expected is not None and expected != EMBEDDING_DIM:
         raise RuntimeError(
             f"EMBEDDING_PROVIDER={EMBEDDING_PROVIDER} menghasilkan vektor {expected} dim, "
             f"tapi EMBEDDING_DIM={EMBEDDING_DIM}. Set EMBEDDING_DIM={expected} + migrasi "

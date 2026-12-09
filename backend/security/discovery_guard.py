@@ -82,9 +82,7 @@ def is_authenticated(request) -> bool:
     return get_discovery_user(request) is not None
 
 
-def enforce_discovery_limits(
-    request, session_id: str | None, *, turns: int = 1
-) -> dict[str, int]:
+def enforce_discovery_limits(request, session_id: str | None, *, turns: int = 1) -> dict[str, int]:
     """Terapkan ketiga lapis pembatas; raise 429 bila salah satu terlampaui.
 
     `turns` menandai berapa "giliran" yang dihabiskan satu request (mode

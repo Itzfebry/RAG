@@ -346,9 +346,7 @@ def test_parse_suggestions_rejects_question_only_output():
 def test_discovery_suggestions_are_client_voice_and_never_questions():
     from backend.agent.agent import _discovery_suggestions
 
-    out = _discovery_suggestions(
-        "Apakah aplikasi harus web atau mobile? Integrasi kasir bisa lewat API."
-    )
+    out = _discovery_suggestions("Apakah aplikasi harus web atau mobile? Integrasi kasir bisa lewat API.")
     assert 0 < len(out) <= 3
     assert all(not s.endswith("?") for s in out), out
     assert all(s.lower().startswith(("saya", "sistem", "anggaran", "bisa", "tolong", "tim", "data")) for s in out), out

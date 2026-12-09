@@ -407,35 +407,6 @@
   animation: itz-text-shimmer 3.2s ease-in-out infinite;
 }
 
-/* particles - aurora */
-.itz-particles {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-.itz-dot {
-  position: absolute;
-  border-radius: 999px;
-  opacity: 0.6;
-  animation: itz-dot-pulse var(--dur, 4s) ease-in-out infinite;
-  will-change: transform, opacity;
-  box-shadow:
-    0 0 14px currentColor,
-    0 0 24px currentColor;
-}
-@keyframes itz-dot-pulse {
-  0%,
-  100% {
-    transform: scale(0.85) translateY(0);
-    opacity: 0.28;
-  }
-  50% {
-    transform: scale(1.22) translateY(-8px);
-    opacity: 0.68;
-  }
-}
-
 /* message enter */
 @keyframes msg-in {
   from {
@@ -738,13 +709,6 @@ details[open] > .js-faq-body {
   --chat-warn: #b45309;
   --chat-info: #0369a1;
   background-color: var(--chat-bg);
-  background-image:
-    radial-gradient(
-      70rem 28rem at 50% -12rem,
-      color-mix(in srgb, var(--chat-accent) 5%, transparent),
-      transparent 70%
-    ),
-    linear-gradient(180deg, #f9f4ea 0%, var(--chat-bg) 32%);
   color: var(--chat-text);
   transition:
     background-color 0.3s ease,
@@ -772,76 +736,6 @@ body:has(.chat-field[data-theme="dark"]) {
   background-size: 180px 180px;
 }
 
-/* React Bits: Aurora — blob gradient lembut; gerak hanya via transform/opacity.
-   Fixed ke viewport supaya tetap jadi latar ambient saat percakapan memanjang.
-   `overflow: hidden` di sini juga yang memotong overhang blob, bukan ancestor. */
-.aurora {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.aurora-blob {
-  position: absolute;
-  display: block;
-  border-radius: 50%;
-  filter: blur(64px);
-  opacity: 0.3;
-  will-change: transform;
-}
-.aurora-blob-1 {
-  width: min(46vw, 620px);
-  height: min(46vw, 620px);
-  left: -8vw;
-  top: -14vh;
-  background: color-mix(in srgb, var(--chat-accent) 30%, #e9d9c0);
-  animation: itz-aurora-1 24s ease-in-out infinite alternate;
-}
-.aurora-blob-2 {
-  width: min(38vw, 520px);
-  height: min(38vw, 520px);
-  right: -6vw;
-  top: 6vh;
-  background: color-mix(in srgb, var(--chat-accent) 18%, #e7d9c8);
-  animation: itz-aurora-2 30s ease-in-out infinite alternate;
-}
-.aurora-blob-3 {
-  width: min(42vw, 560px);
-  height: min(42vw, 560px);
-  left: 28%;
-  bottom: -22vh;
-  background: color-mix(in srgb, var(--chat-accent) 12%, #dfd2bd);
-  animation: itz-aurora-3 28s ease-in-out infinite alternate;
-}
-@keyframes itz-aurora-1 {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  to {
-    transform: translate3d(7vw, 5vh, 0) scale(1.14);
-  }
-}
-@keyframes itz-aurora-2 {
-  from {
-    transform: translate3d(0, 0, 0) scale(1.08);
-  }
-  to {
-    transform: translate3d(-6vw, 7vh, 0) scale(1);
-  }
-}
-@keyframes itz-aurora-3 {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  to {
-    transform: translate3d(5vw, -6vh, 0) scale(1.1);
-  }
-}
-.chat-field[data-theme="dark"] .aurora-blob {
-  opacity: 0.09;
-}
-
 /* Tema gelap: graphite hangat Claude, aksen clay sama. */
 .chat-field[data-theme="dark"] {
   --chat-grain: 0.06;
@@ -860,13 +754,6 @@ body:has(.chat-field[data-theme="dark"]) {
   --chat-ok: #34d399;
   --chat-warn: #fbbf24;
   --chat-info: #38bdf8;
-  background-image:
-    radial-gradient(
-      60rem 24rem at 50% -10rem,
-      color-mix(in srgb, var(--chat-accent) 4%, transparent),
-      transparent 70%
-    ),
-    linear-gradient(180deg, #2b2a28 0%, var(--chat-bg) 34%);
 }
 
 /* Prose pada tema gelap: warna teks dibalik, aksen tetap lewat token. */
@@ -984,65 +871,12 @@ body:has(.chat-field[data-theme="dark"]) {
   }
 }
 
-/* React Bits: latar kisi titik dengan sorot clay mengikuti kursor. */
-.dot-grid {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.5;
-  background-image: radial-gradient(circle, var(--chat-line) 1px, transparent 1.4px);
-  background-size: 22px 22px;
-  background-position: center;
-  -webkit-mask-image: radial-gradient(ellipse 60% 45% at 50% 22%, #000 15%, transparent 70%);
-  mask-image: radial-gradient(ellipse 60% 45% at 50% 22%, #000 15%, transparent 70%);
-}
-.dot-grid::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  opacity: var(--lit, 0);
-  transition: opacity 0.6s ease;
-  background: radial-gradient(
-    circle 170px at var(--mx, -300px) var(--my, -300px),
-    color-mix(in srgb, var(--chat-accent) 26%, transparent),
-    transparent 70%
-  );
-}
-
-/* Layar kecil: tanpa kisi titik, aurora tetap ada tapi lebih ringan. */
-@media (max-width: 640px) {
-  .dot-grid {
-    display: none;
-  }
-  .aurora-blob {
-    filter: blur(42px);
-    opacity: 0.18;
-  }
-  .chat-field[data-theme="dark"] .aurora-blob {
-    opacity: 0.07;
-  }
-}
-
-/* Sorot kursor hanya pada perangkat pointer presisi. */
-@media (hover: none) {
-  .dot-grid::after {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .shiny-text {
     animation: none;
     background: none;
     color: var(--chat-secondary);
     -webkit-text-fill-color: currentColor;
-  }
-  .dot-grid::after {
-    display: none;
-  }
-  .aurora-blob {
-    animation: none;
   }
   /* Framer Motion: kunci state akhir tanpa berubah saat hydrasi. */
   [data-reduce="true"] {

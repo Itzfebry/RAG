@@ -325,9 +325,7 @@ export default function UserLoginPage() {
                 className="h-full w-full object-cover"
               />
             </span>
-            <span className="text-[14px] font-semibold tracking-[0.1em] text-zinc-100">
-              ITZ AI
-            </span>
+            <span className="text-[14px] font-semibold tracking-[0.1em] text-zinc-100">ITZ AI</span>
           </div>
 
           <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-white">
@@ -385,7 +383,11 @@ export default function UserLoginPage() {
                   >
                     Kirim ulang kode
                   </button>
-                  <button type="button" onClick={() => switchMode("login")} className="hover:text-zinc-200">
+                  <button
+                    type="button"
+                    onClick={() => switchMode("login")}
+                    className="hover:text-zinc-200"
+                  >
                     Kembali
                   </button>
                 </div>
@@ -489,7 +491,10 @@ export default function UserLoginPage() {
             )}
 
             {(mode === "login" || mode === "register") && (
-              <form onSubmit={mode === "login" ? handleLogin : handleRegister} className="space-y-4">
+              <form
+                onSubmit={mode === "login" ? handleLogin : handleRegister}
+                className="space-y-4"
+              >
                 {mode === "register" && (
                   <>
                     <div className="space-y-1.5">
@@ -684,10 +689,7 @@ export default function UserLoginPage() {
         </div>
       </main>
 
-      <p
-        suppressHydrationWarning
-        className="px-4 pb-6 text-center text-[11px] text-zinc-600"
-      >
+      <p suppressHydrationWarning className="px-4 pb-6 text-center text-[11px] text-zinc-600">
         © {new Date().getFullYear()} Mochammad Ginata Febryansyah
       </p>
     </div>

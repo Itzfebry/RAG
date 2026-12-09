@@ -46,7 +46,7 @@ export default function IntegrationOrbit({ items }: { items: OrbitItem[] }) {
     if (!root) return;
 
     const nodes = Array.from(root.querySelectorAll<HTMLElement>(".orbit-node"));
-    const comets = Array.from(root.querySelectorAll<SVGGElement>(".orbit-comet")).map(g => {
+    const comets = Array.from(root.querySelectorAll<SVGGElement>(".orbit-comet")).map((g) => {
       const path = g.querySelector<SVGEllipseElement>(".orbit-measure");
       const dots = Array.from(g.querySelectorAll<SVGCircleElement>(".orbit-dot"));
       return {
@@ -70,7 +70,7 @@ export default function IntegrationOrbit({ items }: { items: OrbitItem[] }) {
     };
 
     const place = () => {
-      nodes.forEach(node => {
+      nodes.forEach((node) => {
         const ring = Number(node.dataset.ring);
         const base = Number(node.dataset.angle);
         const config = RINGS[ring];
@@ -134,8 +134,8 @@ export default function IntegrationOrbit({ items }: { items: OrbitItem[] }) {
     root.addEventListener("pointerout", onOut);
 
     const observer = new IntersectionObserver(
-      entries => {
-        state.visible = entries.some(entry => entry.isIntersecting);
+      (entries) => {
+        state.visible = entries.some((entry) => entry.isIntersecting);
         if (state.visible) place();
       },
       { rootMargin: "120px" },
@@ -161,15 +161,8 @@ export default function IntegrationOrbit({ items }: { items: OrbitItem[] }) {
   const groups = RINGS.map((_, ring) => items.filter((_, i) => i % RINGS.length === ring));
 
   return (
-    <div
-      ref={wrap}
-      className="relative mx-auto aspect-square w-full max-w-[560px] select-none"
-    >
-      <svg
-        viewBox={`0 0 ${SIZE} ${SIZE}`}
-        className="absolute inset-0 size-full"
-        aria-hidden
-      >
+    <div ref={wrap} className="relative mx-auto aspect-square w-full max-w-[560px] select-none">
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="absolute inset-0 size-full" aria-hidden>
         <defs>
           <linearGradient id="orbit-line" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="rgba(167,139,250,0.5)" />
@@ -178,7 +171,7 @@ export default function IntegrationOrbit({ items }: { items: OrbitItem[] }) {
           </linearGradient>
         </defs>
         <g className="orbit-guides">
-          {RINGS.map(ring => (
+          {RINGS.map((ring) => (
             <ellipse
               key={ring.tilt}
               cx={CENTER}
@@ -193,7 +186,7 @@ export default function IntegrationOrbit({ items }: { items: OrbitItem[] }) {
           ))}
         </g>
         {/* Comet: kepala bercahaya + ekor menipis, mengitari tiap garis orbit. */}
-        {RINGS.map(ring => {
+        {RINGS.map((ring) => {
           const rxView = (SIZE / 2) * ring.rx;
           const ryView = (SIZE / 2) * ring.ry;
           return (
@@ -203,7 +196,14 @@ export default function IntegrationOrbit({ items }: { items: OrbitItem[] }) {
               data-vel={ring.speed * 1300}
               transform={`rotate(${ring.tilt} ${CENTER} ${CENTER})`}
             >
-              <ellipse className="orbit-measure" cx={CENTER} cy={CENTER} rx={rxView} ry={ryView} fill="none" />
+              <ellipse
+                className="orbit-measure"
+                cx={CENTER}
+                cy={CENTER}
+                rx={rxView}
+                ry={ryView}
+                fill="none"
+              />
               {COMET.map((dot, di) => (
                 <circle
                   key={di}

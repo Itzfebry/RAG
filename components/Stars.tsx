@@ -79,8 +79,8 @@ export default function Stars({ density = 0.00015, color = "#ffffff", accent = "
       paint(0);
     };
 
-    const observer = new IntersectionObserver(entries => {
-      visible = entries.some(e => e.isIntersecting);
+    const observer = new IntersectionObserver((entries) => {
+      visible = entries.some((e) => e.isIntersecting);
       if (visible && !reduce) last = 0;
     });
     observer.observe(canvas);

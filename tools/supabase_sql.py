@@ -3,6 +3,7 @@
 Pakai:  python tools/supabase_sql.py "select 1"
         python tools/supabase_sql.py --file migrations/xxx.sql
 """
+
 from __future__ import annotations
 
 import argparse

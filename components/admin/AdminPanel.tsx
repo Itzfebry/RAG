@@ -666,7 +666,6 @@ export default function AdminPanel({ initialTab = "dashboard" as TabType }) {
               onDeleteEntry={handleDeleteKnowledgeEntry}
             />
           )}
-
         </div>
       </main>
 

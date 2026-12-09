@@ -737,8 +737,8 @@ export function UsersTab({
                       : "Set Unlimited (tanpa batas)"}
                   </Button>
                   <p className="text-[12px] text-zinc-500">
-                    Satu-satunya cara memberi akses tanpa batas. User lain memakai kuota
-                    default global atau grant manual.
+                    Satu-satunya cara memberi akses tanpa batas. User lain memakai kuota default
+                    global atau grant manual.
                   </p>
                 </div>
                 <label className="flex items-center gap-2 text-[16px] text-zinc-300">
@@ -801,8 +801,8 @@ export function UsersTab({
                         className={inputCls}
                       />
                       <p className="text-[12px] text-zinc-500">
-                        0 hari = tanpa batas waktu. Grant manual menang atas kuota default, tapi kalah
-                        dari Unlimited.
+                        0 hari = tanpa batas waktu. Grant manual menang atas kuota default, tapi
+                        kalah dari Unlimited.
                       </p>
                     </div>
                     <div className="flex justify-end gap-2">

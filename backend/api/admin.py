@@ -1054,9 +1054,7 @@ def _embedding_model_counts() -> dict[str, Any] | None:
 
         if not supabase_client:
             return None
-        rows = (
-            supabase_client.table("knowledge_embeddings").select("embedding_model").limit(10000).execute().data or []
-        )
+        rows = supabase_client.table("knowledge_embeddings").select("embedding_model").limit(10000).execute().data or []
     except Exception:
         return None
     counts: dict[str, int] = {}
@@ -1108,7 +1106,9 @@ def get_knowledge_categories(admin: str = Depends(get_current_admin)):
 
 
 @router.get("/knowledge/entries")
-def get_knowledge_entries(category: str | None = None, scope: str | None = None, admin: str = Depends(get_current_admin)):
+def get_knowledge_entries(
+    category: str | None = None, scope: str | None = None, admin: str = Depends(get_current_admin)
+):
     return DatabaseService.get_knowledge_entries(category, scope=scope)
 
 

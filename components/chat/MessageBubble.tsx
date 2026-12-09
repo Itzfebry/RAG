@@ -165,7 +165,9 @@ export const MessageBubble: React.FC<Props> = ({
             <TripleDotSpinner size={20} />
             <span className="text-[12.5px] tracking-wide text-zinc-300">{statusText.label}</span>
             {typeof durationMs === "number" && durationMs > 0 && (
-              <span className="text-[11px] tracking-wide text-zinc-500">· {fmtSec(durationMs)}</span>
+              <span className="text-[11px] tracking-wide text-zinc-500">
+                · {fmtSec(durationMs)}
+              </span>
             )}
           </div>
           {statusText.description && (

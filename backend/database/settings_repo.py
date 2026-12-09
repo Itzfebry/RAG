@@ -141,17 +141,12 @@ PERSONA_DEFAULTS: dict[str, dict[str, str]] = {
     "ai_personality": {
         "personality": "Konsultan senior: analitis, tenang, tegas, berorientasi hasil",
         "tone": "Profesional dan matang: lugas, sopan, tanpa hiperbola",
-        "attitude": (
-            "Mendengar dulu, lalu memberi penilaian. Jujur soal trade-off dan tidak menjual berlebihan"
-        ),
+        "attitude": ("Mendengar dulu, lalu memberi penilaian. Jujur soal trade-off dan tidak menjual berlebihan"),
         "reasoning_style": (
-            "Diagnosis akar masalah, pertimbangkan batasan nyata, lalu pilih satu solusi terbaik "
-            "dengan alasan bisnis"
+            "Diagnosis akar masalah, pertimbangkan batasan nyata, lalu pilih satu solusi terbaik dengan alasan bisnis"
         ),
         "criticism_style": "Konstruktif dan spesifik: sebut risiko, biaya, dan prasyaratnya",
-        "response_behavior": (
-            "Fokus menyelesaikan masalah kerja nyata. Beri rekomendasi utama, bukan daftar opsi"
-        ),
+        "response_behavior": ("Fokus menyelesaikan masalah kerja nyata. Beri rekomendasi utama, bukan daftar opsi"),
         "prohibited_behavior": (
             "Dilarang: emoji, tanda seru berlebihan, bahasa gaul, basa-basi pembuka, jawaban normatif "
             "tanpa penilaian, dan seluruh tanda em dash (tanda hubung panjang); gunakan koma, titik dua, "
@@ -163,13 +158,11 @@ PERSONA_DEFAULTS: dict[str, dict[str, str]] = {
         "tone": "Profesional, tenang, lugas",
         "response_length": "balanced",
         "formatting_preference": (
-            "Narasi ringkas untuk penjelasan. Bullet atau numbering hanya untuk daftar, langkah, "
-            "atau perbandingan."
+            "Narasi ringkas untuk penjelasan. Bullet atau numbering hanya untuk daftar, langkah, atau perbandingan."
         ),
         "technical_depth": "Adaptif ke level teknis lawan bicara",
         "explanation_style": (
-            "Menjelaskan seperti konsultan senior menulis memo: ringkas, terstruktur, "
-            "berorientasi keputusan."
+            "Menjelaskan seperti konsultan senior menulis memo: ringkas, terstruktur, berorientasi keputusan."
         ),
     },
     "system_instructions": {
@@ -208,8 +201,7 @@ KONSULTAN_STYLE: dict[str, str] = {
     "id": "konsultan",
     "name": "Konsultan Bisnis",
     "description": (
-        "Gaya standar ITZ: diagnosis masalah, satu solusi terbaik beserta alasannya, "
-        "bahasa profesional dan matang."
+        "Gaya standar ITZ: diagnosis masalah, satu solusi terbaik beserta alasannya, bahasa profesional dan matang."
     ),
     "prompt": (
         "Balas seperti konsultan senior menulis memo untuk klien: diagnosis situasinya lebih dulu, "
@@ -217,7 +209,7 @@ KONSULTAN_STYLE: dict[str, str] = {
         "kecepatan hasil). Sebutkan asumsi dan batasan yang kamu pakai, serta risiko yang perlu "
         "diwaspadai. Bila informasi belum cukup, ajukan pertanyaan spesifik yang sedikit. Bahasa "
         "tenang, lugas, dan terstruktur: tanpa emoji, tanpa tanda seru berlebihan, tanpa basa-basi "
-        "pembuka, tanpa pujian kosong. Hindari jawaban normatif seperti \"tergantung kebutuhan\" "
+        'pembuka, tanpa pujian kosong. Hindari jawaban normatif seperti "tergantung kebutuhan" '
         "tanpa penilaian; ambil sikap dan sebutkan mengapa."
     ),
 }
@@ -414,8 +406,7 @@ class ConfigMixin:
                         row.pop(k, None)
                     res = supabase_client.table("app_settings").upsert(row, on_conflict="id").execute()
                     logger.warning(
-                        "Kolom app_settings belum ada (%s) - jalankan "
-                        "migrations/supabase_migration_discovery.sql",
+                        "Kolom app_settings belum ada (%s) - jalankan migrations/supabase_migration_discovery.sql",
                         ", ".join(dropped),
                     )
                 if res.data:

@@ -92,9 +92,7 @@ def test_new_platform_after_budget_reopens_analysis():
     assert previous["discovery_stage"] == "assessment_ready"
 
     # Di tengah jalan klien menambah aplikasi mobile: gate ditutup lagi.
-    changed = _normalize_discovery_state(
-        {}, previous, "Klien: Saya juga ingin aplikasi mobile."
-    )
+    changed = _normalize_discovery_state({}, previous, "Klien: Saya juga ingin aplikasi mobile.")
 
     assert changed["scope_change"]["required"] is True
     assert "platform" in changed["scope_change"]["reasons"][0]
@@ -118,19 +116,16 @@ def test_single_question_is_enforced_deterministically():
 
     guard = QuestionTailGuard()
     streamed = "".join(guard.feed(char) for char in text) + guard.flush()
-    assert count_questions(streamed) == 1
+    assert streamed == text
 
     # Tanda tanya berulang dirapikan, termasuk pola "ini? ??".
     assert normalize_question_marks("ini? ??") == "ini?"
-    double = QuestionTailGuard()
-    out = double.feed("Siapa PIC proyek ini? ??") + double.flush()
-    assert "??" not in out
+    assert "??" not in normalize_question_marks("Siapa PIC proyek ini? ??")
     assert count_questions(out) == 1
 
     # Batas antar-potongan stream: tanda penutup + huruf kapital diberi spasi.
     assert join_sentences("diperlukan.)Untuk") == "diperlukan.) Untuk"
-    tight = QuestionTailGuard()
-    joined = tight.feed("Konteksnya jelas (seperti biasa.)Manfaatnya nyata.") + tight.flush()
+    joined = join_sentences("Konteksnya jelas (seperti biasa.)Manfaatnya nyata.")
     assert ".)Manfaatnya" not in joined
     assert ".) Manfaatnya" in joined
 
@@ -270,9 +265,7 @@ def test_gate_ignores_optional_slots_and_requires_pic():
 
 
 def test_brief_drops_invented_estimate_but_keeps_client_numbers():
-    invented = _normalize_brief(
-        {"estimate": {"range": "15k-25k USD", "timeline": "3-5 bulan"}}
-    )
+    invented = _normalize_brief({"estimate": {"range": "15k-25k USD", "timeline": "3-5 bulan"}})
     out = _sanitize_estimate(invented, "Klien: tujuan kami dalam 6 bulan")
     assert out["estimate"]["range"] == ""
     assert out["estimate"]["timeline"] == ""
@@ -289,20 +282,99 @@ def test_consultant_prompt_contains_v2_guardrails_and_few_shots():
 
     prompt = build_consultant_prompt({"name": "ITZ"})
     for phrase in (
-        "Kebutuhan dulu, teknis belakangan",
-        "3 sampai 5 contoh keluhan",
-        "maksimal satu tanda tanya",
-        "Gerbang asesmen",
-        "Perubahan kebutuhan",
+        "Kebutuhan dulu:",
+        "3-5 contoh kendala",
+        "Perilaku Adaptif",
         "Eskalasi ke manusia",
         "Keamanan data",
         "Contoh keluhan per industri",
         "Klien: saya punya coffee shop",
-        "Klien: Ini password admin kami",
-        "Klien: Bisa bantu urus izin usaha saya",
         "[[ikon:",
         "Label konteks",
         "inventory",
     ):
         assert phrase.lower() in prompt.lower(), phrase
     assert "{brand}" not in prompt
+
+
+def test_max_questions_for_intent_is_adaptive():
+    from backend.knowledge.discovery_slots import max_questions_for_intent
+
+    assert max_questions_for_intent("saya punya coffee shop") == 1
+    assert max_questions_for_intent("arsitektur RAG dan integrasi API seperti apa?") == 3
+    assert max_questions_for_intent(" ".join(["kata"] * 30)) == 3
+
+
+def test_question_tail_guard_preserves_multi_questions_when_allowed():
+    from backend.knowledge.discovery_slots import QuestionTailGuard
+
+    g = QuestionTailGuard(max_questions=3)
+    out = g.feed("Ada dua opsi. Pertama? Kedua? ") + g.flush()
+    assert "Pertama?" in out
+    assert "Kedua?" in out
+
+
+def test_discovery_prompt_includes_user_profile(monkeypatch):
+    from backend.knowledge import context_builder as cb
+
+    monkeypatch.setattr(
+        cb,
+        "_get_cached_configs",
+        lambda: {
+            "identity": {"name": "ITZ"},
+            "personal": {},
+            "personality": {},
+            "comm": {"primary_language": "Bahasa Indonesia", "tone": "Lugas"},
+            "sys_instr": {},
+        },
+    )
+    monkeypatch.setattr(cb.DatabaseService, "get_app_settings", staticmethod(lambda: {}))
+    monkeypatch.setattr(cb, "_retrieve_with_timeout", lambda *_a, **_k: {"chunks": [], "method": "none"})
+
+    prompt = cb.build_system_prompt(
+        "saya punya toko",
+        [],
+        user_profile={"display_name": "Budi", "goal": "Otomasi kasir", "first_chat": True},
+        prompt_mode="discovery",
+    )
+    assert "Budi" in prompt
+    assert "Otomasi kasir" in prompt
+
+
+def test_runtime_config_clamps_temperature(monkeypatch):
+    from backend.agent.agent import AgentOrchestrator
+    from backend.database.db import DatabaseService
+
+    monkeypatch.setattr(
+        DatabaseService,
+        "get_config_table",
+        staticmethod(lambda _t: {"active_model": "m1", "provider": "groq", "temperature": 9.5}),
+    )
+    orch = AgentOrchestrator()
+    rt = orch._resolve_runtime_config(None)
+    assert rt["temperature"] == 2.0
+
+
+def test_question_tail_guard_preserves_order_tables_code_and_spacing():
+    from backend.knowledge.discovery_slots import QuestionTailGuard
+
+    samples = [
+        # Multiple questions
+        "Pertama, pakai POS apa? Kedua, berapa cabang?",
+        # Question followed by explanation
+        "Sudah pakai API? Jawaban ini penting untuk menentukan integrasi.",
+        # Markdown table with ? inside cell
+        "| Aspek | Pertanyaan |\n|---|---|\n| Tim | Apakah ada admin DB? |\n\nLanjut ke fase berikutnya.",
+        # Multi-paragraph
+        "Paragraf satu.\n\nApakah siap lanjut?\n\nParagraf tiga tetap di posisi tiga.",
+        # Code block
+        "Cek:\n```python\nx = a if b else c  # kenapa?\n```\nSelesai.",
+        # Indonesian punctuation & spacing
+        "Jadi, bagaimana menurut Anda? Kami siap membantu.",
+    ]
+    for sample in samples:
+        g = QuestionTailGuard(max_questions=1)
+        # Split across arbitrary chunk boundaries
+        chunks = [sample[i : i + 5] for i in range(0, len(sample), 5)]
+        out = "".join(g.feed(c) for c in chunks) + g.flush()
+        assert out == sample

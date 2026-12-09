@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import Markdown from "@/components/chat/markdown";
 import { IconStrip } from "@/components/chat/IconTags";
-import { AnimatedContent, AuroraBackground, BlurText, DotGrid } from "@/components/chat/react-bits";
+import { AnimatedContent, BlurText } from "@/components/chat/react-bits";
 import BriefPanel from "@/components/discovery/BriefPanel";
 import BusinessIntelligencePanel from "@/components/discovery/BusinessIntelligencePanel";
 import { aiStatus } from "@/lib/ai-status";
@@ -715,7 +715,6 @@ export default function DiscoveryPage() {
 
   return (
     <div className="chat-field min-h-dvh overflow-x-clip font-sans" data-theme={theme}>
-      <AuroraBackground />
       <header className="sticky top-0 z-30 border-b border-[var(--chat-line)] bg-[var(--chat-bg)]/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-[1120px] items-center gap-3 px-5 sm:px-6">
           <Link href="/" className="text-[15px] font-medium tracking-tight text-[var(--chat-text)]">
@@ -808,9 +807,8 @@ export default function DiscoveryPage() {
         {/* Kolom percakapan */}
         <main className="flex min-h-[calc(100dvh-7rem)] min-w-0 flex-1 flex-col">
           {messages.length === 0 ? (
-            <section className="relative mx-auto my-auto w-full max-w-[720px] py-10">
-              <DotGrid />
-              <div className="relative z-10 min-w-0">
+            <section className="mx-auto my-auto w-full max-w-[720px] py-10">
+              <div className="min-w-0">
                 <p className="flex items-center gap-2 text-[12px] text-[var(--chat-muted)]">
                   <span
                     className="inline-block size-1.5 shrink-0 rounded-full bg-[var(--chat-accent)]"

@@ -20,7 +20,16 @@ const eslintConfig = [
     },
   },
   {
-    ignores: ["node_modules/**", ".next/**", ".claude/**", ".ua/**", "out/**", "public/**"],
+    ignores: [
+      "node_modules/**",
+      ".next/**",
+      ".claude/**",
+      ".ua/**",
+      "out/**",
+      "public/**",
+      "itzairemotion/**",
+      "landing-page-reference/**",
+    ],
   },
 ];
 

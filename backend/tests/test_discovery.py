@@ -30,19 +30,16 @@ def test_discovery_prompt_uses_consultant_core_and_hides_internal_jargon():
     prompt = _build_discovery_prompt({"name": "ITZ AI"}, "")
 
     for phrase in (
-        "konsultan bisnis dan teknologi",
-        "Kebutuhan dulu, teknis belakangan",
-        "3 sampai 5 contoh keluhan",
+        "konsultan bisnis dan arsitek teknologi senior",
+        "Discovery (info belum cukup)",
+        "Konsultasi Teknis & Arsitektur",
         "scope guard",
-        "tolak dengan satu kalimat ramah",
         "Contoh keluhan per industri",
         "Contoh percakapan",
         "Eskalasi ke manusia",
         "Keamanan data",
-        "Siap asesmen",
         "Layanan resmi ITZ AI",
-        "mengarang klien lain",
-        "brief yang akurat",
+        "Jangan pernah mengarang durasi",
     ):
         assert phrase in prompt, phrase
     assert "{brand}" not in prompt
@@ -78,9 +75,7 @@ def test_persona_defaults_cover_all_config_tables_and_konsultan_style():
 
 def test_explicit_threshold_does_not_fall_back_to_keyword(monkeypatch):
     """Ambang eksplisit = uji presisi: jangan diam-diam pakai kata kunci."""
-    monkeypatch.setattr(
-        ks.KnowledgeService, "_vector_candidates", staticmethod(lambda *_a, **_k: [])
-    )
+    monkeypatch.setattr(ks.KnowledgeService, "_vector_candidates", staticmethod(lambda *_a, **_k: []))
     called = {"keyword": False}
 
     def _fake_keyword(*_a, **_k):
@@ -98,9 +93,7 @@ def test_explicit_threshold_does_not_fall_back_to_keyword(monkeypatch):
 
 
 def test_without_threshold_keyword_fallback_still_used(monkeypatch):
-    monkeypatch.setattr(
-        ks.KnowledgeService, "_vector_candidates", staticmethod(lambda *_a, **_k: [])
-    )
+    monkeypatch.setattr(ks.KnowledgeService, "_vector_candidates", staticmethod(lambda *_a, **_k: []))
     monkeypatch.setattr(ks, "_current_match_threshold", lambda: 0.64)
     monkeypatch.setattr(ks, "_keyword_search_scored", lambda *_a, **_k: [(2, "potongan", "e1")])
     monkeypatch.setattr(ks, "_entry_title_map", lambda: {"e1": "Judul"})
@@ -119,9 +112,7 @@ def test_vector_scores_are_rounded_and_titled(monkeypatch):
     ]
     # Test ini soal pembulatan + judul, bukan cutoff relatif.
     monkeypatch.setattr(ks, "RAG_REL_CUTOFF", 0.0)
-    monkeypatch.setattr(
-        ks.KnowledgeService, "_vector_candidates", staticmethod(lambda *_a, **_k: rows)
-    )
+    monkeypatch.setattr(ks.KnowledgeService, "_vector_candidates", staticmethod(lambda *_a, **_k: rows))
     monkeypatch.setattr(ks, "_entry_title_map", lambda: {"e1": "Satu", "e2": "Dua"})
 
     out = ks.KnowledgeService.semantic_search_detailed("tanya", match_count=4, threshold=0.55)
@@ -164,7 +155,7 @@ def test_bounded_retrieval_falls_back_on_timeout(monkeypatch):
     monkeypatch.setattr(
         cb,
         "retrieve_context",
-        lambda *_a, **_k: (_t.sleep(0.3) or {"chunks": [{"content": "x"}], "method": "vector"}),
+        lambda *_a, **_k: _t.sleep(0.3) or {"chunks": [{"content": "x"}], "method": "vector"},
     )
 
     out = cb._retrieve_with_timeout("q", [], 4, None, None)
@@ -324,9 +315,7 @@ def test_manual_panel_value_survives_weaker_extraction():
                 "evidence": "Diisi manual",
             },
         },
-        "business_challenges": [
-            {"value": "Antrean jam sibuk", "status": "confirmed", "evidence": "Diisi manual"}
-        ],
+        "business_challenges": [{"value": "Antrean jam sibuk", "status": "confirmed", "evidence": "Diisi manual"}],
     }
     raw = {
         "business_profile": {
@@ -356,9 +345,7 @@ def test_state_sync_recomputes_gate_from_manual_panel():
             "business_name": {"value": "Kopi Senja", "status": "confirmed", "evidence": "Diisi manual"},
             "industry": {"value": "Coffee shop", "status": "confirmed", "evidence": "Diisi manual"},
         },
-        "business_challenges": [
-            {"value": "Antrean jam sibuk", "status": "confirmed", "evidence": "Diisi manual"}
-        ],
+        "business_challenges": [{"value": "Antrean jam sibuk", "status": "confirmed", "evidence": "Diisi manual"}],
         "business_objectives": [
             {"value": "Layani lebih banyak pelanggan", "status": "confirmed", "evidence": "Diisi manual"}
         ],
@@ -385,9 +372,7 @@ def test_discovery_prompt_includes_manual_panel_data():
             "products_services": {"value": ["Kopi susu"], "status": "confirmed"},
             "target_customers": {"value": [], "status": "unknown"},
         },
-        "business_challenges": [
-            {"value": "Antrean jam sibuk", "status": "confirmed", "evidence": "Diisi manual"}
-        ],
+        "business_challenges": [{"value": "Antrean jam sibuk", "status": "confirmed", "evidence": "Diisi manual"}],
         "business_objectives": [],
         "current_workflows": [],
         "existing_systems": [],
@@ -427,9 +412,7 @@ def test_discovery_state_round_trip_local_fallback(monkeypatch):
 
 def test_normalize_carries_conversation_summary_forward():
     """Ringkasan berjalan: nilai baru menang, hilang → pakai yang lama."""
-    prev = _normalize_discovery_state(
-        {}, {"conversation_summary": "Klien menjual kopi, 300 pesan/hari."}
-    )
+    prev = _normalize_discovery_state({}, {"conversation_summary": "Klien menjual kopi, 300 pesan/hari."})
     assert "300 pesan" in prev["conversation_summary"]
 
     merged = _normalize_discovery_state({"conversation_summary": "Klien kopi; tiga cabang."}, prev)
@@ -506,9 +489,7 @@ def test_enforce_discovery_limits_charges_two_turns_for_compare(monkeypatch):
 def test_enforce_discovery_limits_propagates_429(monkeypatch):
     from backend.security import discovery_guard as dg
 
-    monkeypatch.setattr(
-        dg, "discovery_limits", lambda: {"max_turns": 1, "per_min": 12, "per_day": 60}
-    )
+    monkeypatch.setattr(dg, "discovery_limits", lambda: {"max_turns": 1, "per_min": 12, "per_day": 60})
     monkeypatch.setattr(dg, "get_client_ip", lambda _req: "1.2.3.4")
 
     def _boom(*_a, **_k):

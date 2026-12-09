@@ -9,6 +9,7 @@ import contextlib
 import json
 import os
 import re
+import threading
 import time
 from collections.abc import AsyncGenerator
 from typing import Any
@@ -239,32 +240,49 @@ def _emit(payload: dict[str, Any]) -> str:
 async def _aiter_queue(iterable: Any) -> AsyncGenerator[Any, None]:
     """Relay iterable sinkron ke async tanpa memblok event loop.
 
-    Konsumsi `iterable` dijalankan di worker thread (asyncio.to_thread); tiap
-    item direlay ke asyncio.Queue lewat call_soon_threadsafe. Exception dari
-    iterable diteruskan ke consumer (raise) sehingga fallback chain tetap
-    berperilaku sama seperti iterasi sinkron langsung.
+    Konsumsi `iterable` dijalankan di worker thread secara konkuren dengan
+    consumer; tiap item direlay ke asyncio.Queue lewat call_soon_threadsafe
+    agar chunk pertama langsung terkirim ke klien tanpa menunggu stream
+    selesai. Exception diteruskan ke consumer (raise) sehingga fallback chain
+    tetap bekerja normal.
     """
     loop = asyncio.get_running_loop()
     q: asyncio.Queue = asyncio.Queue()
     _END = object()
+    cancelled = threading.Event()
+
+    def _safe_put(val: Any) -> None:
+        with contextlib.suppress(RuntimeError):
+            loop.call_soon_threadsafe(q.put_nowait, val)
 
     def _produce() -> None:
         try:
             for item in iterable:
-                loop.call_soon_threadsafe(q.put_nowait, item)
+                if cancelled.is_set():
+                    break
+                _safe_put(item)
         except BaseException as exc:
-            loop.call_soon_threadsafe(q.put_nowait, exc)
+            if not cancelled.is_set():
+                _safe_put(exc)
         finally:
-            loop.call_soon_threadsafe(q.put_nowait, _END)
+            _safe_put(_END)
 
-    await asyncio.to_thread(_produce)
-    while True:
-        item = await q.get()
-        if item is _END:
-            return
-        if isinstance(item, BaseException):
-            raise item
-        yield item
+    producer = asyncio.create_task(asyncio.to_thread(_produce))
+    try:
+        while True:
+            item = await q.get()
+            if item is _END:
+                return
+            if isinstance(item, BaseException):
+                raise item
+            yield item
+    finally:
+        cancelled.set()
+        if hasattr(iterable, "close"):
+            with contextlib.suppress(Exception):
+                iterable.close()
+        with contextlib.suppress(asyncio.TimeoutError, BaseException):
+            await asyncio.wait_for(asyncio.shield(producer), timeout=1.0)
 
 
 async def _emit_closing(
@@ -418,14 +436,14 @@ try:
     from backend.core.logging_config import get_logger
     from backend.database.db import DatabaseService
     from backend.knowledge.context_builder import build_system_prompt
-    from backend.knowledge.discovery_slots import QuestionTailGuard, normalize_question_marks
+    from backend.knowledge.discovery_slots import QuestionTailGuard, max_questions_for_intent, normalize_question_marks
     from backend.knowledge.document_context import build_document_context
 except ImportError:
     from config.config import settings
     from core.logging_config import get_logger  # type: ignore
     from database.db import DatabaseService
     from knowledge.context_builder import build_system_prompt
-    from knowledge.discovery_slots import QuestionTailGuard, normalize_question_marks  # type: ignore
+    from knowledge.discovery_slots import QuestionTailGuard, max_questions_for_intent, normalize_question_marks  # type: ignore
     from knowledge.document_context import build_document_context  # type: ignore
 
 logger = get_logger(__name__)
@@ -574,9 +592,10 @@ class AgentOrchestrator:
         last_error = None
         answer_parts: list[str] = []
         pending_done: str | None = None
-        # Jaring pengaman deterministik mode discovery: hanya satu pertanyaan
-        # per giliran + kalimat asumsi untuk angka perkiraan.
-        answer_guard = QuestionTailGuard() if prompt_mode == "discovery" else None
+        # Jaring pengaman deterministik mode discovery: adaptif terhadap intent.
+        answer_guard = (
+            QuestionTailGuard(max_questions=max_questions_for_intent(query)) if prompt_mode == "discovery" else None
+        )
 
         for current_model in runtime["models_to_try"]:
             partial = False  # konten sudah terkirim ke client sebelum exception?
@@ -789,6 +808,18 @@ class AgentOrchestrator:
             self.provider = provider
             self.client, self.client_type = _create_client(provider, api_key, base_url, nvidia_api_key)
 
+        raw_temp = model_config.get("temperature", 0.35)
+        try:
+            temperature = float(0.35 if raw_temp is None else raw_temp)
+        except (TypeError, ValueError):
+            temperature = 0.35
+        temperature = max(0.0, min(2.0, temperature))
+        if temperature > 1.0:
+            logger.warning(
+                "[agent] temperature=%.2f terlalu tinggi untuk konsultasi bisnis/teknis (rekomendasi <= 0.5)",
+                temperature,
+            )
+
         return {
             "config": model_config,
             "primary_model": primary_model,
@@ -796,7 +827,7 @@ class AgentOrchestrator:
             "base_url": base_url,
             "api_key": api_key,
             "nvidia_api_key": nvidia_api_key,
-            "temperature": float(model_config.get("temperature", 0.4)),
+            "temperature": temperature,
             "reasoning_enabled": _parse_bool(model_config.get("reasoning_enabled", False)),
             "models_to_try": _merge_models(primary_model, model_config.get("fallback_models")),
         }

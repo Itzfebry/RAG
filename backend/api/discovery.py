@@ -224,9 +224,7 @@ def _sanitize_estimate(brief: dict[str, Any], transcript: str) -> dict[str, Any]
     benar-benar muncul di ucapan klien (mis. anggaran yang disebut sendiri).
     """
     client_text = "\n".join(
-        line.split(":", 1)[1]
-        for line in str(transcript or "").splitlines()
-        if line.lower().startswith("klien:")
+        line.split(":", 1)[1] for line in str(transcript or "").splitlines() if line.lower().startswith("klien:")
     )
     estimate = brief.get("estimate") if isinstance(brief.get("estimate"), dict) else {}
 
@@ -364,9 +362,7 @@ def _recommendations(raw: Any) -> list[dict[str, Any]]:
                     "problem": _clean(entry.get("problem") or entry.get("problem_addressed"), 400),
                     "approach": _clean(entry.get("approach") or entry.get("proposed_approach"), 400),
                     "benefits": _clean(entry.get("benefits") or entry.get("business_benefits"), 400),
-                    "technologies": _clean_list(
-                        entry.get("technologies") or entry.get("required_technologies")
-                    ),
+                    "technologies": _clean_list(entry.get("technologies") or entry.get("required_technologies")),
                     "complexity": _clean(entry.get("complexity") or entry.get("implementation_complexity"), 60),
                     "cost_category": _clean(entry.get("cost_category") or entry.get("cost"), 40),
                     "priority": _clean(entry.get("priority") or entry.get("recommended_priority"), 40),
@@ -411,9 +407,7 @@ def _merge_section(previous: Any, current: list[dict[str, Any]]) -> list[dict[st
 
 def _is_manual_confirmed(field: dict[str, Any]) -> bool:
     """True bila field diisi/dikoreksi klien lewat panel "Berkas kerja"."""
-    return field.get("status") == "confirmed" and "diisi manual" in str(
-        field.get("evidence") or ""
-    ).casefold()
+    return field.get("status") == "confirmed" and "diisi manual" in str(field.get("evidence") or "").casefold()
 
 
 def _prefer_previous(previous: dict[str, Any] | None, current: dict[str, Any]) -> dict[str, Any]:
@@ -474,11 +468,7 @@ def _normalize_discovery_state(raw: Any, previous: Any = None, transcript: str =
         profile[key] = field
     for key in PROFILE_LIST_FIELDS:
         field = _field(raw_profile.get(key), list_value=True)
-        previous_field = (
-            _field(prev_profile.get(key), list_value=True)
-            if prev_profile.get(key) is not None
-            else None
-        )
+        previous_field = _field(prev_profile.get(key), list_value=True) if prev_profile.get(key) is not None else None
         field = _prefer_previous(previous_field, field)
         profile[key] = field
 
@@ -519,9 +509,7 @@ def _normalize_discovery_state(raw: Any, previous: Any = None, transcript: str =
     prev_stage = str(prev.get("discovery_stage") or "")
     if gate["ready"]:
         state["discovery_stage"] = "assessment_ready"
-    elif state["discovery_stage"] == "assessment_ready" or (
-        scope["required"] and prev_stage == "assessment_ready"
-    ):
+    elif state["discovery_stage"] == "assessment_ready" or (scope["required"] and prev_stage == "assessment_ready"):
         # Informasi mentah lengkap tetapi slot wajib masih bolong / berubah.
         state["discovery_stage"] = "solution_exploration"
     return state
@@ -562,9 +550,7 @@ _DISCOVERY_STATE_SYSTEM_PROMPT = (
 )
 
 
-async def _extract_discovery_state(
-    history: list[dict[str, str]], previous_summary: str = ""
-) -> dict[str, Any] | None:
+async def _extract_discovery_state(history: list[dict[str, str]], previous_summary: str = "") -> dict[str, Any] | None:
     transcript = _transcript_text(history, None)
     if not transcript:
         return None
@@ -602,9 +588,7 @@ def _brief_to_markdown(brief: dict[str, Any], name: str, contact_channel: str, c
 
     profile = list(brief.get("profile") or [])
     profile.append(f"Kontak: {contact_channel} · {contact_value}")
-    challenges = ([brief["problem"]] if brief.get("problem") else []) + list(
-        brief.get("challenges") or []
-    )
+    challenges = ([brief["problem"]] if brief.get("problem") else []) + list(brief.get("challenges") or [])
     systems = list(brief.get("current_stack") or []) + list(brief.get("data_available") or [])
     opportunities = (
         ([brief["recommended_solution"]] if brief.get("recommended_solution") else [])
@@ -808,18 +792,14 @@ async def save_brief(payload: BriefRequest, request: Request, background: Backgr
     extra_unknowns = [_clean(x, 120) for x in (payload.unknown_slots or []) if _clean(x, 120)]
     if extra_unknowns:
         brief["unknowns"] = list(dict.fromkeys([*(brief.get("unknowns") or []), *extra_unknowns]))
-    pending = [
-        _clean(x, 120)
-        for x in (payload.needs_confirmation_slots or [])
-        if _clean(x, 120)
-    ]
+    pending = [_clean(x, 120) for x in (payload.needs_confirmation_slots or []) if _clean(x, 120)]
     if pending:
-        brief["needs_confirmation"] = list(
-            dict.fromkeys([*(brief.get("needs_confirmation") or []), *pending])
-        )
+        brief["needs_confirmation"] = list(dict.fromkeys([*(brief.get("needs_confirmation") or []), *pending]))
     markdown = _brief_to_markdown(brief, payload.name.strip(), payload.contact_channel, payload.contact_value.strip())
 
-    transcript = ([*history, {"role": "user", "content": payload.last_message}] if payload.last_message else history)[-40:]
+    transcript = ([*history, {"role": "user", "content": payload.last_message}] if payload.last_message else history)[
+        -40:
+    ]
     try:
         row = DatabaseService.create_discovery_brief(
             {

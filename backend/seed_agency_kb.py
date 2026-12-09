@@ -31,7 +31,11 @@ except ImportError:
 
 CATEGORIES = [
     {"slug": "agency_services", "name": "Layanan", "description": "Jenis jasa yang dikerjakan ITZ"},
-    {"slug": "agency_process", "name": "Proses Kerja", "description": "Tahapan kerja sama dari discovery sampai serah terima"},
+    {
+        "slug": "agency_process",
+        "name": "Proses Kerja",
+        "description": "Tahapan kerja sama dari discovery sampai serah terima",
+    },
     {"slug": "agency_tech", "name": "Teknologi", "description": "Stack dan pendekatan teknis yang dipakai"},
     {"slug": "agency_cases", "name": "Studi Kasus", "description": "Proyek yang sudah dikerjakan"},
     {"slug": "agency_faq", "name": "FAQ Layanan", "description": "Pertanyaan umum calon klien"},

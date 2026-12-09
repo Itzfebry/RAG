@@ -66,10 +66,7 @@ export default function ClickSpark({
 
     const onClick = (event: MouseEvent) => {
       if ((event as PointerEvent).pointerType === "touch") return;
-      if (
-        canvas.width !== window.innerWidth * dpr ||
-        canvas.height !== window.innerHeight * dpr
-      ) {
+      if (canvas.width !== window.innerWidth * dpr || canvas.height !== window.innerHeight * dpr) {
         resize();
       }
       const start = performance.now();

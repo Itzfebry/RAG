@@ -430,9 +430,21 @@ export function DashboardTab({
           <Card className={cardBase}>
             <CardContent className="grid grid-cols-3 divide-x divide-white/[0.06] p-0">
               {[
-                { label: "RPM", hint: "request / menit terakhir", value: rateStats ? String(rateStats.rpm) : "-" },
-                { label: "TPM", hint: "token / menit terakhir", value: rateStats ? fmtNum(rateStats.tpm) : "-" },
-                { label: "RPD", hint: "request hari ini", value: rateStats ? fmtNum(rateStats.rpd) : "-" },
+                {
+                  label: "RPM",
+                  hint: "request / menit terakhir",
+                  value: rateStats ? String(rateStats.rpm) : "-",
+                },
+                {
+                  label: "TPM",
+                  hint: "token / menit terakhir",
+                  value: rateStats ? fmtNum(rateStats.tpm) : "-",
+                },
+                {
+                  label: "RPD",
+                  hint: "request hari ini",
+                  value: rateStats ? fmtNum(rateStats.rpd) : "-",
+                },
               ].map((m) => (
                 <div key={m.label} className="p-4">
                   <p className={tLabel}>{m.label}</p>

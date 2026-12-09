@@ -103,7 +103,7 @@ class DiscoveryMixin:
             clean["status"] = status
         if "notes" in patch:
             notes = patch.get("notes")
-            clean["notes"] = (str(notes).strip()[:2000] if notes else None)
+            clean["notes"] = str(notes).strip()[:2000] if notes else None
 
         if supabase_client:
             try:

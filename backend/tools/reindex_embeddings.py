@@ -10,6 +10,8 @@ data lama tidak tersentuh.
 Jalankan:  python -m backend.tools.reindex_embeddings
 """
 
+import contextlib
+
 try:
     from backend.database.db import DatabaseService
     from backend.knowledge.knowledge_service import (
@@ -83,10 +85,8 @@ def main() -> int:
         print(f"  reindexed: {title} ({len(chunks)} chunks)")
 
     total = sum(len(v) for *_, v in plan)
-    try:
+    with contextlib.suppress(Exception):
         DatabaseService.bump_knowledge_version()
-    except Exception:
-        pass
     print(f"Selesai - {len(plan)} entry, {total} chunk, provider {EMBEDDING_PROVIDER}.")
     return 0
 

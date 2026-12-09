@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { motion, useReducedMotion, type HTMLMotionProps } from "framer-motion";
 
 /* Adaptasi React Bits (reactbits.dev) untuk kebutuhan chat.
@@ -89,47 +89,5 @@ export function ShinyText({
     <span className={`shiny-text ${className}`} style={{ animationDuration: `${speed}s` }}>
       {text}
     </span>
-  );
-}
-
-/** DotGrid - kisi titik dengan sorot clay yang mengikuti kursor. */
-export function DotGrid({ className = "" }: { className?: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
-
-  useEffect(() => {
-    if (reduce) return;
-    const el = ref.current;
-    if (!el) return;
-    let raf = 0;
-    const onMove = (e: PointerEvent) => {
-      const rect = el.getBoundingClientRect();
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        el.style.setProperty("--mx", `${e.clientX - rect.left}px`);
-        el.style.setProperty("--my", `${e.clientY - rect.top}px`);
-        el.style.setProperty("--lit", "0.55");
-      });
-    };
-    window.addEventListener("pointermove", onMove, { passive: true });
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, [reduce]);
-
-  return <div ref={ref} aria-hidden className={`dot-grid ${className}`} />;
-}
-
-/** Aurora — tiga blob gradient lembut. Gerak di CSS via transform; diam otomatis
-    saat prefers-reduced-motion aktif. */
-export function AuroraBackground({ className = "" }: { className?: string }) {
-  return (
-    <div aria-hidden className={`aurora ${className}`}>
-      <span className="aurora-blob aurora-blob-1" />
-      <span className="aurora-blob aurora-blob-2" />
-      <span className="aurora-blob aurora-blob-3" />
-    </div>
   );
 }

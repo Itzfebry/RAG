@@ -124,6 +124,7 @@ def complaints_for(industry: str) -> list[str]:
             return list(items)
     return []
 
+
 SLOT_FILLED = "filled"
 SLOT_UNKNOWN = "unknown"
 SLOT_NEEDS_CONFIRMATION = "needs_confirmation"
@@ -336,11 +337,7 @@ def derive_slots(
         data = profile.get(field) if isinstance(profile.get(field), dict) else {}
         value = _clean(data.get("value"), 160)
         if value:
-            status = (
-                SLOT_NEEDS_CONFIRMATION
-                if str(data.get("status") or "") == "needs_validation"
-                else SLOT_FILLED
-            )
+            status = SLOT_NEEDS_CONFIRMATION if str(data.get("status") or "") == "needs_validation" else SLOT_FILLED
             slots[key] = _slot(value, status, "perlu dikonfirmasi" if status != SLOT_FILLED else "")
         else:
             slots[key] = keep_previous(key)
@@ -516,11 +513,7 @@ def should_emit_summary(previous: dict | None, state: dict | None) -> bool:
 
 def detect_scope_change(previous: dict | None, state: dict | None, transcript: str = "") -> dict:
     """Deteksi kebutuhan baru di akhir percakapan (platform/tujuan berubah)."""
-    if (
-        not isinstance(previous, dict)
-        or not isinstance(previous.get("slots"), dict)
-        or not isinstance(state, dict)
-    ):
+    if not isinstance(previous, dict) or not isinstance(previous.get("slots"), dict) or not isinstance(state, dict):
         return {"required": False, "reasons": []}
 
     prev_slots = previous.get("slots") if isinstance(previous.get("slots"), dict) else {}
@@ -542,7 +535,9 @@ def detect_scope_change(previous: dict | None, state: dict | None, transcript: s
     if prev_objective and new_objective and prev_objective != new_objective:
         reasons.append("tujuan utama berubah")
 
-    prev_objectives = previous.get("business_objectives") if isinstance(previous.get("business_objectives"), list) else []
+    prev_objectives = (
+        previous.get("business_objectives") if isinstance(previous.get("business_objectives"), list) else []
+    )
     new_objectives = state.get("business_objectives") if isinstance(state.get("business_objectives"), list) else []
     added_objectives = [
         str(i.get("value"))
@@ -579,6 +574,7 @@ def join_sentences(text: str) -> str:
     spasi bisa hilang di antara tanda baca penutup dan kalimat berikutnya.
     """
     return _TIGHT_JOIN_RE.sub(r"\1 ", str(text or ""))
+
 
 _ESTIMATE_CUE_RE = re.compile(
     r"\brp\s?[\d.,]+|\b(?:puluhan|ratusan|belasan)\s+(?:juta|ribu|miliar)\b"
@@ -679,57 +675,48 @@ def enforce_single_question(text: str) -> str:
     return normalize_question_marks(cleaned.strip())
 
 
-class QuestionTailGuard:
-    """Penjaga giliran untuk jalur streaming.
+_TECHNICAL_INTENT_RE = re.compile(
+    r"\b(?:arsitektur|architecture|integrasi|integration|api|database|stack|bandingkan|compare|"
+    r"trade-?off|kelayakan|feasibility|prd|srs|roadmap|implementasi|microservices|rag|webhook|skema)\b",
+    re.IGNORECASE,
+)
 
-    Kalimat biasa dilepas langsung (latensi tetap), sedangkan kalimat tanya
-    ditahan sampai giliran selesai supaya hanya pertanyaan pertama yang terkirim.
-    Kalimat berisi angka estimasi mendapat kalimat asumsi sebelum pertanyaan.
+
+def max_questions_for_intent(query: str) -> int:
+    """Tentukan batas pertanyaan balasan berdasarkan maksud/kompleksitas query."""
+    text = str(query or "").strip()
+    if not text:
+        return 1
+    if _TECHNICAL_INTENT_RE.search(text) or len(text.split()) > 25:
+        return 3
+    return 1
+
+
+class QuestionTailGuard:
+    """Penjaga giliran untuk jalur streaming (order-preserving).
+
+    Tidak pernah menahan atau mengurutkan ulang kalimat agar tabel Markdown,
+    blok kode, spasi, dan penjelasan setelah pertanyaan tetap utuh. Hanya
+    menambahkan catatan asumsi di akhir bila ada angka estimasi tanpa asumsi.
     """
 
-    def __init__(self) -> None:
-        self._buf = ""
-        self._held: list[str] = []
+    def __init__(self, max_questions: int = 1) -> None:
+        self._max_questions = max(1, int(max_questions))
         self._full: list[str] = []
 
     def feed(self, chunk: str) -> str:
-        self._buf += str(chunk or "")
-        out: list[str] = []
-        while True:
-            match = re.search(r"[.!?]+(?=\s)", self._buf)
-            if not match:
-                break
-            end = match.end()
-            # Sertakan spasi setelah tanda baca ke kalimat yang dilepas.
-            while end < len(self._buf) and self._buf[end] in " \t\n":
-                end += 1
-            sentence, self._buf = self._buf[:end], self._buf[end:]
-            self._full.append(sentence)
-            if self._is_question(sentence):
-                if not self._held:
-                    self._held.append(sentence)
-            else:
-                out.append(sentence)
-        return join_sentences("".join(out))
+        text = str(chunk or "")
+        if text:
+            self._full.append(text)
+        return text
 
     def flush(self) -> str:
-        tail = self._buf
-        self._buf = ""
-        if tail:
-            self._full.append(tail)
-            if self._is_question(tail):
-                if not self._held:
-                    self._held.append(tail.strip())
-                tail = ""
         body = "".join(self._full)
-        out = tail
-        if needs_estimate_assumption(body) and not has_assumption(body):
-            out += ("" if out.endswith((" ", "\n")) else " ") + _ESTIMATE_ASSUMPTION + " "
-        if self._held:
-            out += self._held[0].lstrip()
-        self._held.clear()
         self._full.clear()
-        return join_sentences(normalize_question_marks(out))
+        if needs_estimate_assumption(body) and not has_assumption(body):
+            sep = "" if (not body or body.endswith((" ", "\n"))) else " "
+            return f"{sep}{_ESTIMATE_ASSUMPTION}"
+        return ""
 
     @staticmethod
     def _is_question(sentence: str) -> bool:

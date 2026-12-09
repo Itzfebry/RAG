@@ -299,11 +299,7 @@ class QuotaMixin:
         default_limit: int | None = None
         try:
             raw_default = DatabaseService.get_app_settings().get("default_daily_prompts")
-            default_limit = (
-                10
-                if raw_default is None or str(raw_default).strip() == ""
-                else max(1, int(raw_default))
-            )
+            default_limit = 10 if raw_default is None or str(raw_default).strip() == "" else max(1, int(raw_default))
         except Exception:
             default_limit = None
         # Dua peta pemakaian: harian (WIB) dan kumulatif gratis. Dipilih per user
