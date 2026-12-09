@@ -15,7 +15,6 @@ import {
   MessagesSquare,
   Network,
   Plus,
-  Search,
   Workflow,
   Wrench,
 } from "lucide-react";
@@ -51,7 +50,6 @@ const NAVLINK = "text-[15px] text-white/80 transition-[color,opacity] hover:text
 const NAV = [
   { href: "#masalah", label: "Masalah" },
   { href: "#kenali", label: "Layanan" },
-  { href: "#cara-kerja", label: "Cara Kerja" },
   { href: "#integrasi", label: "Integrasi" },
   { href: "#karya", label: "Project" },
   { href: "#faq", label: "FAQ" },
@@ -66,45 +64,6 @@ const STRIP = [
   "Otomasi Pembayaran",
   "Voice AI",
   "Workflow",
-];
-
-const FLOW = [
-  {
-    icon: Search,
-    label: "Discovery",
-    tag: "Brief",
-    input: "Masalah",
-    output: "Scope",
-    img: "/landing/spectral-streaks.webp",
-    body: "Kami petakan masalah, data, dan target lebih dulu, supaya jelas apa yang layak dibangun.",
-  },
-  {
-    icon: Network,
-    label: "Architecture",
-    tag: "Blueprint",
-    input: "Scope",
-    output: "Rancangan",
-    img: "/landing/iridescent-flow.webp",
-    body: "Rancangan alur, pemilihan model, skema retrieval, dan batas tool sebelum satu baris kode ditulis.",
-  },
-  {
-    icon: Workflow,
-    label: "Development",
-    tag: "Build",
-    input: "Rancangan",
-    output: "Demo",
-    img: "/landing/iridescent-waves.webp",
-    body: "Kami bangun bertahap, dan tiap tahap menghasilkan demo yang bisa langsung dicoba.",
-  },
-  {
-    icon: Gauge,
-    label: "Deployment",
-    tag: "Live",
-    input: "Demo",
-    output: "Produksi",
-    img: "/image/section_masalah.webp",
-    body: "Kami deploy, pasang kuota, pantau biaya, lalu serahkan seluruh pekerjaan; satu pekerjaan, satu penanggung jawab.",
-  },
 ];
 
 const CAPABILITIES = [
@@ -698,65 +657,6 @@ export default function Landing() {
         });
       }
 
-      // 4b · Mekanisme alur: tiap tautan terisi, paket sinyal jalan, node menyala.
-      gsap.from(".js-node", {
-        y: 24,
-        opacity: 0,
-        duration: 0.7,
-        stagger: 0.08,
-        ease: "power3.out",
-        scrollTrigger: { trigger: ".js-nodes", start: "top 84%" },
-      });
-      const flowCards = gsap.utils.toArray<HTMLElement>(".js-node");
-      const flowLinks = gsap.utils.toArray<HTMLElement>(".js-flow-link");
-      const flowBg = el.querySelector<HTMLElement>(".js-flow-bg");
-      if (flowBg) {
-        gsap.fromTo(
-          flowBg,
-          { yPercent: -5, scale: 1.05 },
-          {
-            yPercent: 5,
-            scale: 1.05,
-            ease: "none",
-            scrollTrigger: {
-              trigger: "#cara-kerja",
-              start: "top bottom",
-              end: "bottom top",
-              scrub: true,
-            },
-          },
-        );
-      }
-      const flow = gsap.timeline({
-        scrollTrigger: { trigger: ".js-nodes", start: "top 76%", end: "bottom 62%", scrub: 0.5 },
-      });
-      flowCards.forEach((card, i) => {
-        const link = flowLinks[i];
-        const fill = link?.querySelector<HTMLElement>(".js-flow-fill");
-        const packet = link?.querySelector<HTMLElement>(".js-flow-packet");
-        if (fill && packet) {
-          flow.fromTo(
-            fill,
-            { scaleX: 0 },
-            { scaleX: 1, ease: "power1.inOut", duration: 0.18 },
-            i * 0.25 + 0.06,
-          );
-          // Posisi paket memakai transform (x), bukan `left` yang memicu layout.
-          gsap.set(packet, { xPercent: -50 });
-          flow.fromTo(
-            packet,
-            { x: 0, opacity: 0 },
-            { x: () => link.offsetWidth, opacity: 1, ease: "power1.inOut", duration: 0.24 },
-            i * 0.25 + 0.02,
-          );
-          flow.to(packet, { opacity: 0, duration: 0.06 }, i * 0.25 + 0.26);
-        }
-        const glow = card.querySelector<HTMLElement>(".js-node-glow");
-        if (glow) {
-          flow.to(glow, { opacity: 1, duration: 0.16, ease: "power2.out" }, i * 0.25 + 0.2);
-        }
-      });
-
       // 5 · Pantulan kaca mengikuti pointer.
       el.querySelectorAll<HTMLElement>(".g-sheen").forEach((panel) => {
         panel.addEventListener("pointermove", (event) => {
@@ -1206,114 +1106,6 @@ export default function Landing() {
             duration={0.6}
             ease="power3.out"
           />
-        </div>
-      </section>
-
-      {/* 5 · Cara Kerja: mekanisme alur empat tahap */}
-      <section
-        id="cara-kerja"
-        className="relative isolate scroll-mt-28 overflow-hidden border-y border-white/[0.08] py-20 md:py-28"
-      >
-        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-          <div className="js-flow-bg absolute inset-0 opacity-25">
-            <Image
-              src="/landing/spectral-streaks.webp"
-              alt=""
-              fill
-              sizes="(min-width: 1024px) 60vw, 100vw"
-              className="object-cover"
-            />
-          </div>
-          <div className="absolute inset-0 bg-[radial-gradient(70%_60%_at_50%_40%,rgba(5,6,10,0.3),#05060a_78%)]" />
-          <div className="absolute inset-x-0 top-0 h-40 bg-[linear-gradient(180deg,#05060a,transparent)]" />
-          <div className="absolute inset-x-0 bottom-0 h-40 bg-[linear-gradient(0deg,#05060a,transparent)]" />
-        </div>
-
-        <div className={SHELL}>
-          <div className="mx-auto max-w-[760px] text-center">
-            <h2 className={`${H2}`}>Empat langkah, satu alur.</h2>
-            <p className="mx-auto mt-5 max-w-[62ch] text-center text-[18px] leading-[1.75] text-white/60 md:text-[19px]">
-              Tiap pekerjaan lewat proses yang sama, tanpa lompatan dari ide ke produksi.
-            </p>
-          </div>
-
-          <div className="js-flow-panel g-dark g-sheen relative mt-12 overflow-hidden rounded-[26px] border-white/[0.12] p-3 md:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-2 pb-3">
-              <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-white/45">
-                Mekanisme alur
-              </span>
-            </div>
-
-            <ol className="js-nodes relative mt-5 flex flex-col gap-3 lg:flex-row lg:items-stretch lg:gap-0">
-              {FLOW.map((step, i) => {
-                const Icon = step.icon;
-                return (
-                  <li
-                    key={step.label}
-                    className={`relative flex flex-1 flex-col lg:flex-row lg:items-stretch ${
-                      i > 0
-                        ? "pt-3 before:absolute before:left-1/2 before:top-0 before:h-3 before:w-px before:-translate-x-1/2 before:bg-white/15 lg:pt-0 lg:before:hidden"
-                        : ""
-                    }`}
-                  >
-                    <article className="js-node group relative flex flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0a0b12]">
-                      {/* Sorot aktif: warna/static, yang dianimasikan hanya opacity. */}
-                      <span
-                        aria-hidden
-                        className="js-node-glow pointer-events-none absolute inset-0 rounded-2xl border border-violet-300/40 bg-violet-500/[0.08] opacity-0 shadow-[inset_0_0_0_1px_rgba(167,139,250,0.16),inset_0_-28px_70px_-38px_rgba(139,92,246,0.65)]"
-                      />
-                      <div className="relative h-28 shrink-0 overflow-hidden">
-                        <Image
-                          src={step.img}
-                          alt=""
-                          fill
-                          sizes="(min-width: 1024px) 24vw, 100vw"
-                          className="object-cover opacity-50 saturate-[0.8] transition duration-700 group-hover:scale-[1.04] group-hover:opacity-80 group-hover:saturate-100"
-                        />
-                        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(5,6,10,0.15),rgba(10,11,18,0.82)_72%,#0a0b12)]" />
-                        <div className="absolute inset-x-3 top-3 flex items-center justify-between gap-3">
-                          <span className="rounded-full border border-white/[0.14] bg-black/35 px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.16em] text-white/55 backdrop-blur-sm">
-                            {step.tag}
-                          </span>
-                        </div>
-                        <Icon
-                          className="absolute bottom-3 left-3 size-5 text-white/80"
-                          strokeWidth={1.6}
-                        />
-                        <span className="pointer-events-none absolute bottom-3 right-3 h-4 w-4 border-b border-r border-white/25" />
-                      </div>
-
-                      <div className="flex flex-1 flex-col p-4">
-                        <h3 className="text-[15px] font-medium tracking-[-0.01em]">{step.label}</h3>
-                        <p className="mt-1.5 text-[12.5px] leading-[1.55] text-white/55">
-                          {step.body}
-                        </p>
-                        <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-3 font-mono text-[9px] uppercase tracking-[0.14em]">
-                          <span className="text-white/55">{step.input}</span>
-                          <span className="text-right text-violet-200/70">{step.output}</span>
-                        </div>
-                      </div>
-                    </article>
-
-                    {i < FLOW.length - 1 ? (
-                      <span
-                        aria-hidden
-                        className="js-flow-link relative hidden w-9 shrink-0 items-center justify-center lg:flex"
-                      >
-                        <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-white/[0.12]" />
-                        <span className="js-flow-fill absolute inset-x-0 top-1/2 h-px origin-left -translate-y-1/2 scale-x-0 bg-gradient-to-r from-violet-300/90 via-fuchsia-200/80 to-cyan-200/90" />
-                        <span className="js-flow-packet absolute left-0 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-cyan-200 opacity-0 shadow-[0_0_12px_3px_rgba(103,232,249,0.6)]" />
-                      </span>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ol>
-
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] px-2 pt-3 font-mono text-[9px] uppercase tracking-[0.16em] text-white/35">
-              <span>Intake, discovery, architecture, development, deployment</span>
-            </div>
-          </div>
         </div>
       </section>
 
