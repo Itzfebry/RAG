@@ -200,7 +200,7 @@ export default function DiscoveryPage() {
   const [starterOrder, setStarterOrder] = useState<number[]>(() => STARTERS.map((_, i) => i));
   const [starterPaused, setStarterPaused] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
-  const [theme, setTheme] = useState<Theme>("light");
+  const [theme, setTheme] = useState<Theme>("dark");
   const [commandIndex, setCommandIndex] = useState(0);
   const [commandMenuHidden, setCommandMenuHidden] = useState(false);
 
@@ -229,12 +229,11 @@ export default function DiscoveryPage() {
     }
   }, []);
 
-  /* Tema: pakai pilihan tersimpan; jika belum ada, ikuti preferensi sistem. */
+  /* Tema: pakai pilihan tersimpan; jika belum ada, default gelap. */
   useEffect(() => {
     try {
       const saved = localStorage.getItem(THEME_KEY);
-      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      setTheme(saved === "dark" || saved === "light" ? saved : prefersDark ? "dark" : "light");
+      setTheme(saved === "dark" || saved === "light" ? saved : "dark");
     } catch {
       /* localStorage tidak wajib */
     }
