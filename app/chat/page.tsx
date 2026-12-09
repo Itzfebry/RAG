@@ -19,6 +19,7 @@ import {
 import Markdown from "@/components/chat/markdown";
 import { IconStrip } from "@/components/chat/IconTags";
 import { AnimatedContent, BlurText } from "@/components/chat/react-bits";
+import Stars from "@/components/Stars";
 import BriefPanel from "@/components/discovery/BriefPanel";
 import BusinessIntelligencePanel from "@/components/discovery/BusinessIntelligencePanel";
 import { aiStatus } from "@/lib/ai-status";
@@ -713,7 +714,12 @@ export default function DiscoveryPage() {
   const canBrief = history.some((m) => m.role === "assistant" && m.content.trim().length > 0);
 
   return (
-    <div className="chat-field min-h-dvh overflow-x-clip font-sans" data-theme={theme}>
+    <div className="chat-field relative min-h-dvh overflow-x-clip font-sans" data-theme={theme}>
+      {theme === "dark" && (
+        <div aria-hidden className="pointer-events-none fixed inset-0 z-0 opacity-35">
+          <Stars />
+        </div>
+      )}
       <header className="sticky top-0 z-30 border-b border-[var(--chat-line)] bg-[var(--chat-bg)]/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-[1120px] items-center gap-3 px-5 sm:px-6">
           <Link href="/" className="text-[15px] font-medium tracking-tight text-[var(--chat-text)]">

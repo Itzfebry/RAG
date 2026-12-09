@@ -26,8 +26,10 @@ import StarBorder from "@/components/StarBorder";
 import CardNav from "@/components/CardNav";
 import IntegrationOrbit from "@/components/IntegrationOrbit";
 import Stars from "@/components/Stars";
+import { ChromaGrid } from "@/components/ChromaGrid";
+import BorderGlow from "@/components/BorderGlow";
 
-const CONTACT = "mailto:ayormahaki@gmail.com?subject=Discovery%20proyek%20AI";
+const CONTACT = "mailto:sineecore@gmail.com?subject=Discovery%20proyek%20AI";
 
 /* Kerangka mengikuti monoai.framer.website:
    kontainer 1320px · H1 800px terpusat · art hero full-bleed 2:1 tanpa radius ·
@@ -190,25 +192,37 @@ const SERVICES = [
     icon: Boxes,
     title: "Aplikasi AI end-to-end",
     body: "Pemetaan masalah, arsitektur, pembangunan, deploy, dan serah terima. Satu pekerjaan, satu tanggung jawab.",
-    material: "/landing/iridescent-flow.webp",
+    material: "/landing/layanan-agent.webp",
+  },
+  {
+    icon: MessagesSquare,
+    title: "Chatbot & basis pengetahuan",
+    body: "Menjawab dari dokumen, SOP, produk, atau katalog sendiri, bisa dibatasi hanya ke sumber itu.",
+    material: "/landing/layanan-chatbot.webp",
   },
   {
     icon: Database,
-    title: "Chatbot & basis pengetahuan",
-    body: "Menjawab dari dokumen, SOP, produk, atau katalog sendiri, bisa dibatasi hanya ke sumber itu.",
-    material: "/landing/iridescent-waves.webp",
+    title: "RAG & pencarian semantik",
+    body: "Chunking, embedding asimetris, dan hybrid retrieval agar AI menjawab akurat dari data internal Anda.",
+    material: "/landing/layanan-rag.webp",
+  },
+  {
+    icon: Workflow,
+    title: "Otomasi alur kerja",
+    body: "Menempel ke alur kerja yang ada: pemrosesan dokumen, entri data, laporan berkala, notifikasi tim.",
+    material: "/landing/layanan-automation.webp",
   },
   {
     icon: Wrench,
-    title: "Integrasi & otomasi",
-    body: "Menempel ke alur kerja yang ada: pemrosesan dokumen, entri data, laporan berkala, notifikasi tim.",
-    material: null,
+    title: "Integrasi API & sistem lama",
+    body: "Menghubungkan POS, database, webhook, dan layanan pihak ketiga tanpa membongkar sistem yang sudah jalan.",
+    material: "/landing/layanan-api.webp",
   },
   {
-    icon: Gauge,
-    title: "Audit & perbaikan sistem AI",
-    body: "Ukur kualitas retrieval, benahi data dan prompt, pasang kuota serta pemantauan biaya.",
-    material: null,
+    icon: Bot,
+    title: "Orchestrator multi-agen",
+    body: "Koordinasi beberapa agen spesialis dengan guardrail, audit trail, kuota, dan pemantauan biaya.",
+    material: "/landing/layanan-multiagent.webp",
   },
 ];
 
@@ -753,6 +767,23 @@ export default function Landing() {
 
       // 9 · FAQ: buka/tutup native <details>; animasi fade via CSS (tanpa tween height = tanpa layout tiap frame).
 
+      // 11 · Transisi presentasi antar-section (ala web komersil).
+      el.querySelectorAll<HTMLElement>(".js-section-reveal").forEach((sec) => {
+        gsap.from(sec, {
+          opacity: 0,
+          y: 44,
+          scale: 0.985,
+          duration: 0.85,
+          ease: "power3.out",
+          clearProps: "transform,opacity",
+          scrollTrigger: {
+            trigger: sec,
+            start: "top 84%",
+            once: true,
+          },
+        });
+      });
+
       // 10 · Tombol magnetik.
       el.querySelectorAll<HTMLElement>(".js-magnet").forEach((magnet) => {
         const toX = gsap.quickTo(magnet, "x", { duration: 0.45, ease: "power3" });
@@ -810,14 +841,14 @@ export default function Landing() {
         className="js-page-veil pointer-events-none fixed inset-0 z-[40] bg-[#05060a] opacity-0"
       />
       <ClickSpark />
-      <div className="js-progress spectral-line fixed inset-x-0 top-0 z-[60] origin-left scale-x-0" />
+      <div className="js-progress fixed inset-x-0 top-0 z-[60] h-[2px] origin-left scale-x-0 bg-white/70" />
 
       {/* Nav kaca mengambang: link penuh di desktop, menu kartu di mobile */}
       <header className="fixed inset-x-0 top-3 z-50 px-4 md:top-4 md:px-8">
         <nav className="g-flat g-float mx-auto hidden h-[60px] w-full max-w-[1320px] items-center justify-between gap-6 rounded-full px-5 md:px-6 lg:flex">
           <span
             aria-hidden
-            className="spectral-line pointer-events-none absolute inset-x-8 bottom-0 opacity-30"
+            className="pointer-events-none absolute inset-x-8 bottom-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent opacity-30"
           />
           <Link href="/" className="text-[15px] font-semibold">
             ITZ AI
@@ -1052,9 +1083,9 @@ export default function Landing() {
           <div className="mt-14">
             <div className="js-masalah-lines mx-auto max-w-[62ch] space-y-5 text-center text-[18px] leading-[1.75] text-white/60 md:text-[19px]">
               <p>
-                Mengelola operasional dan menyatukan informasi dari banyak sistem terasa makin
-                berat bila dikerjakan manual, sementara pekerjaan berulang terus menyita waktu tim
-                setiap hari.
+                Mengelola operasional dan menyatukan informasi dari banyak sistem terasa makin berat
+                bila dikerjakan manual, sementara pekerjaan berulang terus menyita waktu tim setiap
+                hari.
               </p>
               <p className="text-white/80">
                 <ShinyText
@@ -1079,40 +1110,66 @@ export default function Landing() {
       </section>
 
       {/* 5 · Apa yang bisa ITZ AI lakukan: 6 kapabilitas */}
-      <section id="kenali" className={`${SHELL} scroll-mt-28 py-20 md:py-28`}>
-        <div className="mx-auto max-w-[860px] text-center">
-          <h2 className={`${H2} mt-5`}>Apa yang bisa ITZ AI lakukan.</h2>
-          <p className="mx-auto mt-5 max-w-[62ch] text-center text-[18px] leading-[1.75] text-white/60 md:text-[19px]">
-            Layanan kami merancang sekaligus menerapkan solusi AI: chatbot, basis pengetahuan,
-            otomasi proses bisnis, integrasi API, sampai sistem multi-agen. Semuanya disesuaikan
-            dengan kebutuhan dan kesiapan sistem yang Anda miliki.
-          </p>
-        </div>
-        <div className="js-layanan-pop mt-14">
-          <AccordionGallery
-            items={ACCORDION_ITEMS}
-            defaultIndex={0}
-            height={460}
-            gap={10}
-            radius={20}
-            expandRatio={0.52}
-            orientation="horizontal"
-            trigger="hover"
-            grayscale
-            overlayColor="#05060a"
-            accentColor="#a78bfa"
-            parallax={0.5}
-            tilt={8}
-            duration={0.6}
-            ease="power3.out"
-          />
+      <section id="kenali" className="js-section-reveal scroll-mt-28 bg-[#090b12] py-20 md:py-28">
+        <div className={SHELL}>
+          <div className="mx-auto max-w-[860px] text-center">
+            <h2 className={`${H2} mt-5`}>Apa yang bisa ITZ AI lakukan.</h2>
+            <p className="mx-auto mt-5 max-w-[62ch] text-center text-[18px] leading-[1.75] text-white/60 md:text-[19px]">
+              Layanan kami merancang sekaligus menerapkan solusi AI: chatbot, basis pengetahuan,
+              otomasi proses bisnis, integrasi API, sampai sistem multi-agen. Semuanya disesuaikan
+              dengan kebutuhan dan kesiapan sistem yang Anda miliki.
+            </p>
+          </div>
+          <div className="js-layanan-pop mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {SERVICES.map((service) => {
+              const Icon = service.icon;
+              return (
+                <BorderGlow
+                  key={service.title}
+                  borderRadius={22}
+                  backgroundColor="#090b12"
+                  glowColor="200 90 70"
+                  colors={["#ffffff", "#d4d4d8", "#a1a1aa"]}
+                  className="group h-full"
+                >
+                  <div className="relative flex h-full flex-col overflow-hidden rounded-[22px] p-6">
+                    {service.material && (
+                      <div className="relative mb-5 aspect-[16/9] overflow-hidden rounded-xl border border-white/[0.07] bg-[#05060a]">
+                        <Image
+                          src={service.material}
+                          alt={service.title}
+                          fill
+                          sizes="(min-width:1024px) 30vw, (min-width:640px) 45vw, 90vw"
+                          quality={90}
+                          className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                        />
+                        <div
+                          aria-hidden
+                          className="absolute inset-0 bg-gradient-to-t from-[#090b12]/80 via-transparent to-transparent"
+                        />
+                      </div>
+                    )}
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.04] text-[#7dd3fc]">
+                        <Icon className="size-4" strokeWidth={1.7} />
+                      </span>
+                      <h3 className="text-[17px] font-medium tracking-[-0.01em] text-white">
+                        {service.title}
+                      </h3>
+                    </div>
+                    <p className="mt-3 text-[14px] leading-[1.65] text-white/60">{service.body}</p>
+                  </div>
+                </BorderGlow>
+              );
+            })}
+          </div>
         </div>
       </section>
 
       {/* 5b · Integrasi: peta orbit — latar luar angkasa full-bleed */}
       <section
         id="integrasi"
-        className="relative isolate scroll-mt-28 overflow-hidden py-20 md:py-28"
+        className="js-section-reveal relative isolate scroll-mt-28 overflow-hidden bg-[#06070d] py-20 md:py-28"
       >
         {/* Bintang + gelap pekat, melebar sampai tepi kiri/kanan halaman. */}
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
@@ -1140,79 +1197,48 @@ export default function Landing() {
       </section>
 
       {/* 6 · Project Launch: proyek yang sudah jalan */}
-      <section id="karya" className={`${SHELL} relative isolate scroll-mt-28 py-20 md:py-28`}>
-        <div className="js-launch-head mx-auto max-w-[760px] text-center">
-          <h2 className={`${H2}`}>Sistem yang sudah jalan, lengkap dengan operasionalnya.</h2>
-          <div className="js-launch-line spectral-line mx-auto mt-6 h-px w-full max-w-[360px] origin-left scale-x-0" />
-        </div>
+      <section
+        id="karya"
+        className="js-section-reveal relative isolate scroll-mt-28 overflow-hidden bg-[#070913] py-20 md:py-28"
+      >
         <div
-          className="js-launch-list mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
-          style={{
-            maskImage: "linear-gradient(180deg, #000 60%, transparent 100%)",
-            maskSize: "100% 150%",
-            maskPosition: "0% 100%",
-            WebkitMaskImage: "linear-gradient(180deg, #000 60%, transparent 100%)",
-            WebkitMaskSize: "100% 150%",
-            WebkitMaskPosition: "0% 100%",
-          }}
-        >
-          {PROJECTS.map((project) => (
-            <article
-              key={project.name}
-              className="js-project js-tilt g-frosted g-sheen g-float group relative flex flex-col overflow-hidden rounded-[20px]"
-            >
-              <div
-                aria-hidden
-                className="js-glare pointer-events-none absolute inset-0 z-20 opacity-0 transition-opacity duration-300"
-                style={{
-                  background:
-                    "radial-gradient(420px circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,0.16),transparent 60%)",
-                }}
-              />
-              {/* Poster: gambar proyek (gradient sebagai latar cadangan) */}
-              <div
-                className="relative aspect-[16/10] overflow-hidden"
-                style={{ background: project.poster }}
-              >
-                <Image
-                  src={project.image}
-                  alt={project.name}
-                  fill
-                  sizes="(min-width:1024px) 33vw, (min-width:640px) 50vw, 100vw"
-                  quality={90}
-                  className="object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
-                />
-                <div
-                  aria-hidden
-                  className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#0a0b12] to-transparent"
-                />
-                <span className="absolute bottom-3 left-4 z-10 font-heading text-[20px] font-medium uppercase tracking-[0.14em] text-white/95 [text-shadow:0_2px_12px_rgba(0,0,0,0.6)]">
-                  {project.name}
-                </span>
-              </div>
-              <div className="relative z-10 flex flex-1 flex-col p-5 md:p-6">
-                <p className="text-[12.5px] text-white/55">{project.tag}</p>
-                <p className="mt-3 flex-1 text-[14px] leading-[1.6] text-white/60">
-                  {project.body}
-                </p>
-                <ul className="mt-4 flex flex-wrap gap-1.5 border-t border-white/[0.07] pt-4">
-                  {project.stack.split(", ").map((tech) => (
-                    <li
-                      key={tech}
-                      className="rounded-full border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] tracking-[0.04em] text-white/50"
-                    >
-                      {tech}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </article>
-          ))}
+          aria-hidden
+          className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,rgba(56,189,248,0.07),transparent_60%)]"
+        />
+        <div className={SHELL}>
+          <div className="js-launch-head mx-auto max-w-[760px] text-center">
+            <h2 className={`${H2}`}>Sistem yang sudah jalan, lengkap dengan operasionalnya.</h2>
+            <div className="js-launch-line mx-auto mt-6 h-px w-full max-w-[360px] origin-left scale-x-0 bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+          </div>
+          <div className="js-launch-list mt-12">
+            <ChromaGrid
+              items={PROJECTS.map((project, idx) => ({
+                image: project.image,
+                title: project.name,
+                subtitle: `${project.tag} — ${project.stack}`,
+                accent: idx === 0 ? "#7c3aed" : idx === 1 ? "#6366f1" : "#14b8a6",
+                alt: project.name,
+              }))}
+              columns={3}
+              gap={20}
+              aspectRatio="16 / 10"
+              cardRadius={20}
+              theme="dark"
+              reveal="spotlight"
+            />
+          </div>
         </div>
       </section>
 
       {/* 7 · FAQ: kolom 700px terpusat */}
-      <section id="faq" className="scroll-mt-28 border-y border-white/[0.08] py-20 md:py-28">
+      <section
+        id="faq"
+        className="js-section-reveal relative isolate scroll-mt-28 overflow-hidden bg-[#08070f] py-20 md:py-28"
+      >
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_bottom_right,rgba(139,92,246,0.07),transparent_55%)]"
+        />
         <div className={NARROW}>
           <h2 className={`${H2} text-center`}>Kami punya jawabannya.</h2>
           <div className="js-reveal faq-list mt-10">
@@ -1235,24 +1261,34 @@ export default function Landing() {
       </section>
 
       {/* 8 · CTA penutup terpusat */}
-      <section className={`${SHELL} py-20 md:py-28`}>
-        <div className="relative rounded-[28px] border border-white/[0.1] bg-[#0a0b12] px-6 py-16 text-center md:px-16 md:py-20">
-          <h2 className={`${H2} relative mx-auto max-w-[22ch]`}>
+      <section className="js-section-reveal relative isolate overflow-hidden bg-[#05060a] py-24 text-center md:py-32">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[620px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(125,211,252,0.14),rgba(139,92,246,0.07)_45%,transparent_72%)] blur-2xl"
+        />
+        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-45">
+          <Stars />
+        </div>
+        <div className={`${SHELL} relative`}>
+          <p className="relative font-mono text-[11px] uppercase tracking-[0.2em] text-white/50">
+            <ShinyText text="Mulai dari alur kerja Anda" speed={4} />
+          </p>
+          <h2 className={`${H2} relative mx-auto mt-4 max-w-[22ch]`}>
             Siap mengotomasi pekerjaan yang berulang?
           </h2>
-          <p className="relative mx-auto mt-5 max-w-[62ch] text-center text-[18px] leading-[1.75] text-white/60 md:text-[19px]">
+          <p className="relative mx-auto mt-5 max-w-[58ch] text-center text-[17px] leading-[1.75] text-white/60 md:text-[18px]">
             Ceritakan alurnya. Saya bantu petakan mana yang bisa dibantu AI, mana yang lebih baik
             dibiarkan sederhana.
           </p>
-          <div className="relative mt-8 flex flex-wrap items-center justify-center gap-3">
-            <span className="js-magnet inline-flex">
-              <a href="/chat" className={PILL}>
+          <div className="relative mt-9 flex flex-wrap items-center justify-center gap-3">
+            <StarBorder as="span" color="#7dd3fc" className="js-magnet inline-flex">
+              <Link href="/chat" className={PILL}>
                 Mulai discovery
-              </a>
-            </span>
+              </Link>
+            </StarBorder>
           </div>
-          <p className="relative mt-5 font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">
-            Tanpa komitmen, tanpa sales call
+          <p className="relative mt-6 font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">
+            Tanpa komitmen · Tanpa sales call
           </p>
         </div>
       </section>
@@ -1296,8 +1332,31 @@ export default function Landing() {
             <p className="text-[12px] text-white/40">Kontak</p>
             <ul className="mt-4 space-y-2.5 text-[13px]">
               <li>
-                <a href={CONTACT} className="text-white/65 transition-colors hover:text-white">
-                  Email
+                <a
+                  href={CONTACT}
+                  className="inline-flex items-center gap-2 text-white/65 transition-colors hover:text-white"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/logos/gmail.svg" alt="" width={16} height={16} className="h-4 w-4" />
+                  Gmail
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://wa.me/6287776445013"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 text-white/65 transition-colors hover:text-white"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/logos/whatsapp.svg"
+                    alt=""
+                    width={16}
+                    height={16}
+                    className="h-4 w-4"
+                  />
+                  WhatsApp
                 </a>
               </li>
               <li>
@@ -1309,34 +1368,6 @@ export default function Landing() {
                   Discovery
                 </Link>
               </li>
-            </ul>
-          </div>
-        </div>
-
-        {/* Logo mitra: merek berwarna agar footer tidak monoton */}
-        <div className="border-t border-white/[0.07] py-8">
-          <div
-            className={`${SHELL} flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between`}
-          >
-            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/35">
-              Terhubung dengan alat kerja Anda
-            </p>
-            <ul className="flex flex-wrap items-center gap-x-6 gap-y-4">
-              {INTEGRATIONS.map((item) =>
-                item.logo ? (
-                  <li key={item.name}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={item.logo}
-                      alt={item.name}
-                      width={26}
-                      height={26}
-                      loading="lazy"
-                      className="h-[26px] w-[26px] opacity-90 transition-transform duration-300 hover:scale-110"
-                    />
-                  </li>
-                ) : null,
-              )}
             </ul>
           </div>
         </div>
