@@ -1,284 +1,63 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import { CustomEase } from "gsap/CustomEase";
-import {
-  Bot,
-  Boxes,
-  Database,
-  Gauge,
-  MessagesSquare,
-  Network,
-  Plus,
-  Workflow,
-  Wrench,
-} from "lucide-react";
+import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
 import ShinyText from "@/components/ShinyText";
+import FaqSection from "./FaqSection";
 import GhostFibers from "@/components/GhostFibers";
-import AccordionGallery from "@/components/AccordionGallery";
 import ClickSpark from "@/components/ClickSpark";
 import StarBorder from "@/components/StarBorder";
 import CardNav from "@/components/CardNav";
-import IntegrationOrbit from "@/components/IntegrationOrbit";
-import Stars from "@/components/Stars";
-import { ChromaGrid } from "@/components/ChromaGrid";
-import BorderGlow from "@/components/BorderGlow";
+import CtaProcessStepper from "./CtaProcessStepper";
+import {
+  CONTACT,
+  FAQ,
+  INTEGRATIONS,
+  MAS_LOGO_BUBBLES,
+  NAV,
+  PROJECTS,
+  SERVICES,
+  STRIP,
+} from "./data";
 
-const CONTACT = "mailto:sineecore@gmail.com?subject=Discovery%20proyek%20AI";
+const IntegrationOrbit = dynamic(() => import("@/components/IntegrationOrbit"), {
+  ssr: false,
+});
+const Stars = dynamic(() => import("@/components/Stars"), {
+  ssr: false,
+});
+const FlexCarousel = dynamic(() => import("@/components/FlexCarousel"), {
+  ssr: false,
+}) as unknown as ComponentType<Record<string, unknown>>;
+const SHOWCASE_ITEMS = PROJECTS.map((project) => ({
+  src: project.image,
+  alt: project.name,
+  title: project.name,
+  subtitle: project.tag,
+}));
 
 /* Kerangka mengikuti monoai.framer.website:
    kontainer 1320px · H1 800px terpusat · art hero full-bleed 2:1 tanpa radius ·
    grid 3×440 tanpa gap · FAQ 700px terpusat · footer 12px.
    Narasi halaman: Masalah → Layanan → Project Launch → Cara Kerja → FAQ. */
-const SHELL = "mx-auto w-full max-w-[1424px] px-5 md:px-[52px]";
-const NARROW = "mx-auto w-full max-w-[804px] px-5 md:px-[52px]";
+const SHELL = "mx-auto w-full max-w-[1480px] px-5 md:px-10";
+const LABEL = "js-label font-mono text-[11px] uppercase tracking-[0.18em] text-white/45";
 const HEADLINE = "mx-auto w-full max-w-[904px] px-5 md:px-[52px]";
 const H1 =
   "text-balance font-heading text-[clamp(1.5rem,2.6vw,2rem)] font-normal leading-[1.2] tracking-[-0.02em]";
 const BRANDLABEL =
   "font-heading text-[clamp(3rem,5.5vw,5rem)] font-medium uppercase tracking-[0.06em] text-white [mask-image:linear-gradient(to_bottom,black_54%,transparent_86%)]";
 const H2 =
-  "text-balance text-[clamp(1.75rem,3vw,2.25rem)] font-medium leading-[1.2] tracking-[-0.03em]";
+  "font-heading text-[clamp(2.25rem,5.6vw,5rem)] font-medium leading-[0.98] tracking-[-0.055em]";
 const BODY = "text-[15px] leading-[1.65] text-white/65 md:text-[16px]";
-const PILL =
-  "inline-flex h-11 items-center rounded-full bg-[#fafafa] px-5 text-[14px] font-medium text-[#05060a] transition-transform hover:scale-[1.03]";
 const NAVLINK = "text-[15px] text-white/80 transition-[color,opacity] hover:text-white";
-
-const NAV = [
-  { href: "#masalah", label: "Masalah" },
-  { href: "#kenali", label: "Layanan" },
-  { href: "#integrasi", label: "Integrasi" },
-  { href: "#karya", label: "Project" },
-  { href: "#faq", label: "FAQ" },
-];
-
-const STRIP = [
-  "AI Integration",
-  "Chatbot",
-  "Otomasi Dokumen",
-  "RAG & Basis Pengetahuan",
-  "Dashboard",
-  "Otomasi Pembayaran",
-  "Voice AI",
-  "Workflow",
-];
-
-const CAPABILITIES = [
-  {
-    icon: MessagesSquare,
-    step: "01",
-    title: "AI Chatbot",
-    body: "Chatbot dengan identitas, gaya bicara, dan instruksi tersendiri, siap dipasang di web, WhatsApp, atau Telegram.",
-    img: "/landing/layanan-chatbot.webp",
-  },
-  {
-    icon: Database,
-    step: "02",
-    title: "RAG & Knowledge AI",
-    body: "Dokumen dipecah jadi chunk, di-embed, disimpan di pgvector, dicari dengan cosine HNSW. Jawaban disertai sumbernya.",
-    img: "/landing/layanan-rag.webp",
-  },
-  {
-    icon: Workflow,
-    step: "03",
-    title: "AI Automation",
-    body: "AI memanggil tool dan API yang benar-benar berjalan: mencatat transaksi, menyusun laporan, mengirim notifikasi ke sistem yang sudah jalan.",
-    img: "/landing/layanan-automation.webp",
-  },
-  {
-    icon: Bot,
-    step: "04",
-    title: "AI Agent",
-    body: "Agen yang memutuskan sendiri kapan perlu bertanya, kapan memanggil tool, dan kapan berhenti.",
-    img: "/landing/layanan-agent.webp",
-  },
-  {
-    icon: Network,
-    step: "05",
-    title: "Multi-Agent System",
-    body: "Beberapa agen dengan peran berbeda bekerja dari satu perintah bahasa alami, saling menyerahkan hasil.",
-    img: "/landing/layanan-multiagent.webp",
-  },
-  {
-    icon: Wrench,
-    step: "06",
-    title: "AI API Integration",
-    body: "AI disambungkan ke sistem yang sudah berjalan lewat REST, webhook, atau konektor, tanpa perlu membongkar aplikasi lama.",
-    img: "/landing/layanan-api.webp",
-  },
-];
-
-const ACCORDION_ITEMS = CAPABILITIES.map(({ title, img }) => ({
-  image: img,
-  label: title,
-  alt: title,
-}));
-
-const MAS_LOGO_BUBBLES = [
-  {
-    name: "OpenAI",
-    src: "/logos/llm-openai.svg",
-    size: "size-20",
-    delay: "0s",
-    style: { left: "5%", top: "30%" },
-  },
-  {
-    name: "Anthropic",
-    src: "/logos/llm-anthropic.svg",
-    size: "size-16",
-    delay: "1.2s",
-    style: { left: "12%", top: "54%" },
-  },
-  {
-    name: "DeepSeek",
-    src: "/logos/llm-deepseek.svg",
-    size: "size-14",
-    delay: "2.4s",
-    style: { left: "4%", top: "72%" },
-  },
-  {
-    name: "Google Gemini",
-    src: "/logos/llm-googlegemini.svg",
-    size: "size-20",
-    delay: "0.6s",
-    style: { right: "5%", top: "26%" },
-  },
-  {
-    name: "Mistral",
-    src: "/logos/llm-mistralai.svg",
-    size: "size-16",
-    delay: "1.8s",
-    style: { right: "12%", top: "52%" },
-  },
-  {
-    name: "Meta",
-    src: "/logos/llm-meta.svg",
-    size: "size-14",
-    delay: "3s",
-    style: { right: "4%", top: "70%" },
-  },
-];
-
-const INTEGRATIONS = [
-  // Sosial media
-  { name: "Instagram", logo: "/logos/instagram.svg" },
-  { name: "TikTok", logo: "/logos/tiktok.svg" },
-  // Chat & kolaborasi
-  { name: "WhatsApp", logo: "/logos/whatsapp.svg" },
-  { name: "Telegram", logo: "/logos/telegram.svg" },
-  { name: "Discord", logo: "/logos/discord.svg" },
-  { name: "Microsoft Teams", logo: "/logos/microsoft-teams.svg" },
-  // Dokumen & penyimpanan
-  { name: "Google Sheets", logo: "/logos/google-sheets.svg" },
-  { name: "Excel", logo: "/logos/excel.svg" },
-  { name: "Google Drive", logo: "/logos/google-drive.svg" },
-  { name: "OneDrive", logo: "/logos/onedrive.svg" },
-  // Penjadwalan & pengembangan
-  { name: "Google Calendar", logo: "/logos/google-calendar.svg" },
-  { name: "GitHub", logo: "/logos/github.svg" },
-  // E-commerce & pembayaran
-  { name: "Shopee", logo: "/logos/shopee.svg" },
-  { name: "Midtrans", logo: null },
-  { name: "Xendit", logo: "/logos/xendit.svg" },
-];
-
-const SERVICES = [
-  {
-    icon: Boxes,
-    title: "Aplikasi AI end-to-end",
-    body: "Pemetaan masalah, arsitektur, pembangunan, deploy, dan serah terima. Satu pekerjaan, satu tanggung jawab.",
-    material: "/landing/layanan-agent.webp",
-  },
-  {
-    icon: MessagesSquare,
-    title: "Chatbot & basis pengetahuan",
-    body: "Menjawab dari dokumen, SOP, produk, atau katalog sendiri, bisa dibatasi hanya ke sumber itu.",
-    material: "/landing/layanan-chatbot.webp",
-  },
-  {
-    icon: Database,
-    title: "RAG & pencarian semantik",
-    body: "Chunking, embedding asimetris, dan hybrid retrieval agar AI menjawab akurat dari data internal Anda.",
-    material: "/landing/layanan-rag.webp",
-  },
-  {
-    icon: Workflow,
-    title: "Otomasi alur kerja",
-    body: "Menempel ke alur kerja yang ada: pemrosesan dokumen, entri data, laporan berkala, notifikasi tim.",
-    material: "/landing/layanan-automation.webp",
-  },
-  {
-    icon: Wrench,
-    title: "Integrasi API & sistem lama",
-    body: "Menghubungkan POS, database, webhook, dan layanan pihak ketiga tanpa membongkar sistem yang sudah jalan.",
-    material: "/landing/layanan-api.webp",
-  },
-  {
-    icon: Bot,
-    title: "Orchestrator multi-agen",
-    body: "Koordinasi beberapa agen spesialis dengan guardrail, audit trail, kuota, dan pemantauan biaya.",
-    material: "/landing/layanan-multiagent.webp",
-  },
-];
-
-const PROJECTS = [
-  {
-    name: "UMKM-AI",
-    tag: "Platform keuangan & analisis bisnis",
-    body: "Pencatatan transaksi, utang-piutang, laporan dengan ekspor CSV/Excel/PDF, dan AI Finance Analyst yang membaca kondisi bisnis langsung dari angka aktual.",
-    stack: "Next.js 15, Drizzle, PostgreSQL, Auth.js, Cloudflare R2",
-    image: "/landing/project-umkmai.png",
-    poster: "linear-gradient(135deg, #4c1d95 0%, #7c3aed 45%, #22d3ee 100%)",
-  },
-  {
-    name: "Axtra",
-    tag: "AI Agent & Orchestrator multi-model di Telegram",
-    body: "Chat multi-mode dengan memori personal yang dicari secara semantik, multi-provider LLM, riset web, pembuatan gambar, jurnal, jadwal, PWA + Telegram, dan beranda orchestrator.",
-    stack: "Next.js, FastAPI, Supabase + pgvector",
-    image: "/landing/project-axtra.png",
-    poster: "linear-gradient(135deg, #1e1b4b 0%, #4338ca 48%, #d946ef 100%)",
-  },
-  {
-    name: "ITZ AI Chat",
-    tag: "Chatbot dengan RAG & Knowledge AI multi-model",
-    body: "Chat streaming dengan panel admin penuh: pengetahuan per kategori, chunking, embedding asimetris, prompt anti-halusinasi, kuota, dan tagihan otomatis.",
-    stack: "Next.js, FastAPI, SSE, PostgreSQL + pgvector",
-    image: "/landing/project-itzai.png",
-    poster: "linear-gradient(135deg, #064e3b 0%, #0d9488 45%, #8b5cf6 100%)",
-  },
-];
-
-const FAQ = [
-  {
-    q: "Data kami masih berantakan. Bisa mulai dari situ?",
-    a: "Justru dari situ paling sering dimulai. Dokumen, spreadsheet, catatan, sampai riwayat percakapan bisa jadi bahan awal. Data yang belum rapi bukan alasan untuk menunda langkah yang sudah jelas.",
-  },
-  {
-    q: "Apakah sistem yang sekarang harus diganti?",
-    a: "Tidak. AI disambungkan ke sistem yang sudah jalan lewat API, konektor, atau webhook, dan antarmuka baru hanya dibuat kalau memang perlu.",
-  },
-  {
-    q: "Berapa biaya bulanannya?",
-    a: "Pemakaian model jadi komponen terbesar. Biaya itu dikendalikan lewat kuota harian, cache hasil, pemilihan model per kebutuhan, serta laporan token per model.",
-  },
-  {
-    q: "Seberapa aman data kami diproses?",
-    a: "Akses dibatasi per peran, aktivitas admin tercatat di audit log, kunci akses model dienkripsi di server, dan permintaan dibatasi rate limit. Sistem juga bisa ditempatkan di akun cloud milik Anda sendiri.",
-  },
-  {
-    q: "Modelnya bisa diganti nanti?",
-    a: "Bisa. Sistem dibangun di atas API yang kompatibel dengan OpenAI, jadi Groq, OpenAI, Gemini, OpenRouter, Cloudflare, bahkan model yang di-host sendiri bisa dipakai tanpa membongkar aplikasi.",
-  },
-  {
-    q: "Berapa lama pengerjaannya?",
-    a: "Bergantung cakupan. Chatbot di atas data yang sudah tersedia jauh lebih cepat dibanding orchestrator yang menyentuh beberapa sistem sekaligus.",
-  },
-];
 
 export default function Landing() {
   const root = useRef<HTMLElement>(null);
@@ -311,7 +90,7 @@ export default function Landing() {
     if (!el) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    gsap.registerPlugin(ScrollTrigger, SplitText, CustomEase);
+    gsap.registerPlugin(ScrollTrigger, SplitText, CustomEase, ScrambleTextPlugin);
     // Kurva gerak khas ITZ AI — dipakai ulang di reveal agar terasa konsisten.
     // easeOutQuint: awal tetap cepat, tapi ekor lebih panjang & halus
     // (dulu 0.16,1,0.3,1 terlalu "sentak" untuk reveal 0.7–0.85 detik).
@@ -322,6 +101,59 @@ export default function Landing() {
     let onHeroScroll: (() => void) | undefined;
 
     const ctx = gsap.context(() => {
+      // 0 · Background saling berkaitan: 1 timeline ScrollTrigger tunggal (lebih ringan dari 5 trigger).
+      const orb = el.querySelector<HTMLElement>(".js-ambient-orb");
+      if (orb) {
+        gsap
+          .timeline({
+            scrollTrigger: {
+              trigger: el,
+              start: "top top",
+              end: "bottom bottom",
+              scrub: 1,
+            },
+          })
+          .to(orb, { xPercent: -15, yPercent: -10, scale: 1.05, opacity: 0.35, ease: "none" })
+          .to(orb, { xPercent: 18, yPercent: 6, scale: 1.18, opacity: 0.3, ease: "none" })
+          .to(orb, { xPercent: -14, yPercent: 14, scale: 1.12, opacity: 0.36, ease: "none" })
+          .to(orb, { xPercent: 15, yPercent: -8, scale: 1.2, opacity: 0.32, ease: "none" })
+          .to(orb, { xPercent: -10, yPercent: 8, scale: 1.0, opacity: 0.25, ease: "none" });
+      }
+
+      // 0b · Animasi unik per section (ringan, hanya transform + opacity).
+      // Integrasi (#integrasi): ekspansi orbital dari tengah pada konten orbit
+      const integrasiOrbit = el.querySelector<HTMLElement>("#integrasi .js-integrasi-orbit");
+      if (integrasiOrbit) {
+        gsap.fromTo(
+          integrasiOrbit,
+          { scale: 0.9, opacity: 0.3 },
+          {
+            scale: 1,
+            opacity: 1,
+            ease: "none",
+            scrollTrigger: { trigger: "#integrasi", start: "top 90%", end: "top 35%", scrub: 0.6 },
+          },
+        );
+      }
+
+      // FAQ (#faq): cascade masuk sekali per baris, lalu bersihkan inline transform
+      const faqItems = el.querySelectorAll<HTMLElement>("#faq .js-faq-row");
+      if (faqItems.length > 0) {
+        gsap.from(faqItems, {
+          y: 20,
+          opacity: 0,
+          stagger: 0.06,
+          duration: 0.55,
+          ease: "itz",
+          clearProps: "transform,opacity",
+          scrollTrigger: {
+            trigger: "#faq",
+            start: "top 84%",
+            once: true,
+          },
+        });
+      }
+
       // 1 · Nav kaca saat digulir + garis kemajuan spektral.
       const nav = el.querySelector<HTMLElement>(".js-nav");
       ScrollTrigger.create({
@@ -354,25 +186,95 @@ export default function Landing() {
       // SplitText menangani pemecahan kata (tag span agar aman di dalam <em>/<span>),
       // autoSplit menjaga pemecahan tetap benar setelah font termuat / resize,
       // dan aria default menjaga heading tetap terbaca pembaca layar.
+      // Reveal per baris dengan mask (overflow clip): baris naik dari bawah garis.
+      // Hanya transform → tanpa layout/paint tambahan.
       el.querySelectorAll<HTMLElement>("h2").forEach((heading) => {
         SplitText.create(heading, {
-          type: "words",
-          tag: "span",
-          wordsClass: "js-w",
-          ignore: ".js-split-ignore",
+          type: "lines",
+          mask: "lines",
+          linesClass: "js-line",
           autoSplit: true,
           onSplit(self) {
-            return gsap.from(self.words, {
-              opacity: 0,
-              y: 16,
-              stagger: 0.04,
-              duration: 0.85,
+            return gsap.from(self.lines, {
+              yPercent: 110,
+              rotate: 2,
+              stagger: 0.09,
+              duration: 1,
               ease: "itz",
-              scrollTrigger: { trigger: heading, start: "top 88%" },
+              scrollTrigger: { trigger: heading, start: "top 88%", once: true },
             });
           },
         });
       });
+
+      // 2a · Label mono: scramble sekali saat masuk viewport (hanya label teks polos).
+      el.querySelectorAll<HTMLElement>(".js-label").forEach((label) => {
+        if (label.children.length > 0) return;
+        const finalText = label.textContent ?? "";
+        ScrollTrigger.create({
+          trigger: label,
+          start: "top 92%",
+          once: true,
+          onEnter: () =>
+            gsap.fromTo(
+              label,
+              { opacity: 0 },
+              {
+                opacity: 1,
+                duration: 0.9,
+                ease: "none",
+                scrambleText: { text: finalText, chars: "01/—", speed: 0.8 },
+              },
+            ),
+        });
+      });
+
+      // 2b' · Baris layanan: garis digambar, gambar dibuka lewat clip-path (kompositor).
+      el.querySelectorAll<HTMLElement>(".js-service-card").forEach((row) => {
+        const line = row.querySelector<HTMLElement>(".js-row-line");
+        const img = row.querySelector<HTMLElement>(".js-row-img");
+        const tl = gsap.timeline({
+          scrollTrigger: { trigger: row, start: "top 88%", once: true },
+        });
+        if (line)
+          tl.fromTo(
+            line,
+            { scaleX: 0 },
+            { scaleX: 1, duration: 1.1, ease: "itz", transformOrigin: "left" },
+            0,
+          );
+        if (img)
+          tl.fromTo(
+            img,
+            { clipPath: "inset(0 0 100% 0)" },
+            { clipPath: "inset(0 0 0% 0)", duration: 0.9, ease: "itz" },
+            0.15,
+          );
+      });
+
+      // 2c' · Wordmark footer: huruf naik berurutan, terikat scroll.
+      const wordmark = el.querySelector<HTMLElement>(".js-wordmark");
+      if (wordmark) {
+        const split = new SplitText(wordmark, { type: "chars", tag: "span" });
+        if (split.chars.length > 0) {
+          gsap.set(split.chars, { display: "inline-block" });
+          gsap.fromTo(
+            split.chars,
+            { yPercent: 105 },
+            {
+              yPercent: 0,
+              stagger: 0.06,
+              ease: "none",
+              scrollTrigger: {
+                trigger: wordmark,
+                start: "top 100%",
+                end: "top 55%",
+                scrub: 0.5,
+              },
+            },
+          );
+        }
+      }
 
       // 2b · Masalah: spotlight parallax + narasi per paragraf.
       const spot = el.querySelector<HTMLElement>(".js-masalah-spot");
@@ -451,60 +353,40 @@ export default function Landing() {
         };
       }
 
-      // 2d · Layanan: "pop" naik saat masuk dari Masalah. Scrub, transform +
-      //     opacity saja; header dan galeri naik berurutan.
+      // 2d · Layanan (#kenali): staggered bento reveal (in/out saat scroll, tanpa duplikasi trigger).
       const kenali = el.querySelector<HTMLElement>("#kenali");
       if (kenali) {
-        const popTargets = [
-          kenali.firstElementChild as HTMLElement | null,
-          kenali.querySelector<HTMLElement>(".js-layanan-pop"),
-        ].filter((node): node is HTMLElement => !!node);
-        if (popTargets.length) {
+        const serviceCards = kenali.querySelectorAll<HTMLElement>(".js-service-card");
+        if (serviceCards.length > 0) {
           gsap.fromTo(
-            popTargets,
-            { opacity: 0, y: 64, scale: 0.94 },
+            serviceCards,
+            { y: 36, opacity: 0, scale: 0.96 },
             {
-              opacity: 1,
               y: 0,
+              opacity: 1,
               scale: 1,
-              ease: "none",
-              stagger: 0.08,
+              duration: 0.65,
+              stagger: 0.07,
+              ease: "itz",
               scrollTrigger: {
                 trigger: kenali,
-                start: "top 95%",
-                end: "top 48%",
-                scrub: 0.6,
+                start: "top 80%",
+                toggleActions: "play none none reverse",
               },
             },
           );
         }
       }
 
-      // 2e · Project Launch: masuk ala "launch" — header naik, garis ignition
-      //      menyala, lalu kartu naik berurutan; list di-sweep lewat mask.
+      // 2e · Project Launch: masuk ala "launch" — header naik, garis ignition menyala.
       const karya = el.querySelector<HTMLElement>("#karya");
       if (karya) {
         const head = karya.querySelector<HTMLElement>(".js-launch-head");
         const line = karya.querySelector<HTMLElement>(".js-launch-line");
-        const list = karya.querySelector<HTMLElement>(".js-launch-list");
-        const cards = list ? (Array.from(list.children) as HTMLElement[]) : [];
         const launch = { trigger: karya, start: "top 92%", end: "top 52%", scrub: 0.6 };
         const tl = gsap.timeline({ scrollTrigger: launch });
         if (head) tl.fromTo(head, { opacity: 0, y: 48 }, { opacity: 1, y: 0, ease: "none" }, 0);
         if (line) tl.fromTo(line, { scaleX: 0 }, { scaleX: 1, ease: "none" }, 0.18);
-        if (cards.length)
-          tl.fromTo(
-            cards,
-            { opacity: 0, yPercent: 14, scale: 0.96 },
-            { opacity: 1, yPercent: 0, scale: 1, ease: "none", stagger: 0.1 },
-            0.22,
-          );
-        if (list)
-          gsap.fromTo(
-            list,
-            { maskPosition: "0% 100%" },
-            { maskPosition: "0% 0%", ease: "none", scrollTrigger: launch },
-          );
       }
 
       // 3 · Reveal per kelompok — di-batch agar grup yang masuk bareng
@@ -513,23 +395,36 @@ export default function Landing() {
         .toArray<HTMLElement>(".js-reveal")
         .filter((group) => group.children.length > 0);
       const revealTargets = revealGroups.flatMap((group) => Array.from(group.children));
-      gsap.set(revealTargets, { y: 26, opacity: 0 });
-      ScrollTrigger.batch(revealGroups, {
-        start: "top 86%",
-        once: true,
-        onEnter: (batch) =>
-          gsap.to(
-            batch.flatMap((group) => Array.from(group.children)),
-            {
-              y: 0,
-              opacity: 1,
-              duration: 0.7,
-              stagger: 0.08,
-              ease: "itz",
-              overwrite: true,
-            },
-          ),
-      });
+      if (revealTargets.length > 0) {
+        gsap.set(revealTargets, { y: 26, opacity: 0 });
+        ScrollTrigger.batch(revealGroups, {
+          start: "top 86%",
+          onEnter: (batch) =>
+            gsap.to(
+              batch.flatMap((group) => Array.from(group.children)),
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.65,
+                stagger: 0.07,
+                ease: "itz",
+                overwrite: true,
+              },
+            ),
+          onLeaveBack: (batch) =>
+            gsap.to(
+              batch.flatMap((group) => Array.from(group.children)),
+              {
+                y: 26,
+                opacity: 0,
+                duration: 0.4,
+                stagger: 0.04,
+                ease: "power2.in",
+                overwrite: true,
+              },
+            ),
+        });
+      }
 
       // 4 · Hero: keluar sinematik saat digulir + parallax pointer halus.
       gsap.from(".hero-fibers", { opacity: 0, duration: 1.2, ease: "itz" });
@@ -833,6 +728,18 @@ export default function Landing() {
 
       {/* Vignette tepi atas/bawah untuk semua section setelah hero: statis,
           tidak menutup konten, nol biaya per frame. */}
+      <div
+        aria-hidden
+        className="js-ambient-bg pointer-events-none fixed inset-0 -z-20 overflow-hidden bg-[#000000]"
+      >
+        <div
+          className="js-ambient-orb absolute left-1/2 top-1/2 h-[70vmax] w-[70vmax] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-30"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(139,92,246,0.38) 0%, rgba(79,70,229,0.16) 38%, transparent 68%)",
+          }}
+        />
+      </div>
       <div aria-hidden className="page-vignette pointer-events-none fixed inset-0 z-[38]" />
       {/* Tirai dip-to-black: hanya sekali, hero → Masalah (opening).
           pointer-events-none, opacity saja. */}
@@ -882,7 +789,7 @@ export default function Landing() {
                 description: "Lihat ITZ AI bekerja.",
                 links: [
                   { label: "Discovery", href: "/chat" },
-                  { label: "Dokumentasi", href: "/docs" },
+                  { label: "FAQ", href: "#faq" },
                 ],
               },
             ]}
@@ -910,7 +817,7 @@ export default function Landing() {
               speed={0.35}
               twist={1.1}
               thickness={1}
-              threads={56}
+              threads={32}
               glow={0.7}
               brightness={1}
               vignette={0.4}
@@ -954,7 +861,7 @@ export default function Landing() {
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <span className="js-magnet inline-flex">
               <StarBorder
-                as="a"
+                as={Link}
                 href="/chat"
                 color="#ffffff"
                 trailColor="#ffffff"
@@ -965,7 +872,7 @@ export default function Landing() {
                 thickness={1}
                 radius={999}
                 glow={0.55}
-                className="backdrop-blur-md transition-[transform,backdrop-filter] duration-300 hover:scale-[1.04] hover:backdrop-blur-xl"
+                className="transition-transform duration-300 hover:scale-[1.04]"
               >
                 Mulai discovery
               </StarBorder>
@@ -1027,21 +934,21 @@ export default function Landing() {
       {/* 3 · Masalah: cinematic, storytelling */}
       <section
         id="masalah"
-        className="relative isolate scroll-mt-28 overflow-hidden border-b border-white/[0.06] bg-[#05060a] pb-32 pt-24 md:pb-48 md:pt-36"
+        className="relative isolate scroll-mt-28 overflow-hidden border-b border-white/[0.06] bg-[#05060a]/55 py-16 md:py-24"
       >
         {/* Latar sinematik: foto section + spotlight violet + fade tepi */}
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-          <div className="js-masalah-spot absolute inset-0 origin-center bg-[radial-gradient(75%_55%_at_50%_-5%,rgba(139,92,246,0.18),transparent_62%)] will-change-transform" />
+          <div className="js-masalah-spot absolute inset-0 origin-center bg-[radial-gradient(75%_55%_at_50%_-5%,rgba(139,92,246,0.18),transparent_62%)]" />
           <div className="absolute inset-x-0 top-0 h-48 bg-[linear-gradient(180deg,#05060a,transparent)]" />
           <div className="absolute inset-x-0 bottom-0 h-48 bg-[linear-gradient(0deg,#05060a,transparent)]" />
           <div className="absolute left-1/2 top-0 h-px w-[70%] -translate-x-1/2 bg-[linear-gradient(90deg,transparent,rgba(167,139,250,0.5),transparent)]" />
         </div>
 
-        {/* Spotlight mengikuti kursor */}
+        {/* Spotlight mengikuti kursor (radial gradient lembut tanpa CSS blur filter) */}
         <div
           aria-hidden
-          className="js-masalah-cursor pointer-events-none absolute left-0 top-0 -z-[1] h-[420px] w-[420px] rounded-full opacity-0 blur-2xl will-change-transform"
-          style={{ background: "radial-gradient(circle,rgba(139,92,246,0.22),transparent 70%)" }}
+          className="js-masalah-cursor pointer-events-none absolute left-0 top-0 -z-[1] h-[420px] w-[420px] rounded-full opacity-0"
+          style={{ background: "radial-gradient(circle,rgba(139,92,246,0.18),transparent 68%)" }}
         />
 
         {/* Bubble logo model AI (kiri & kanan, desktop) */}
@@ -1075,7 +982,8 @@ export default function Landing() {
         </div>
 
         <div className={SHELL}>
-          <div className="mx-auto max-w-[860px] text-center">
+          <div className="mx-auto max-w-[1000px] text-center">
+            <p className={`${LABEL} mb-8`}>Masalah</p>
             <h2 className={`${H2}`}>Apakah infrastruktur bisnis Anda siap menghadapi era AI?</h2>
           </div>
 
@@ -1109,57 +1017,62 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* 5 · Apa yang bisa ITZ AI lakukan: 6 kapabilitas */}
-      <section id="kenali" className="js-section-reveal scroll-mt-28 bg-[#090b12] py-20 md:py-28">
+      {/* 5 · Apa yang bisa ITZ AI lakukan: daftar layanan bergaya editorial */}
+      <section
+        id="kenali"
+        className="js-section-reveal scroll-mt-28 bg-[#0c0c0c]/70 py-20 md:py-32"
+      >
         <div className={SHELL}>
-          <div className="mx-auto max-w-[860px] text-center">
-            <h2 className={`${H2} mt-5`}>Apa yang bisa ITZ AI lakukan.</h2>
-            <p className="mx-auto mt-5 max-w-[62ch] text-center text-[18px] leading-[1.75] text-white/60 md:text-[19px]">
-              Layanan kami merancang sekaligus menerapkan solusi AI: chatbot, basis pengetahuan,
-              otomasi proses bisnis, integrasi API, sampai sistem multi-agen. Semuanya disesuaikan
-              dengan kebutuhan dan kesiapan sistem yang Anda miliki.
-            </p>
+          <div className="grid gap-10 md:grid-cols-[1fr_2.2fr] md:gap-16">
+            <p className={LABEL}>Layanan</p>
+            <div>
+              <h2 className={H2}>Apa yang bisa ITZ AI lakukan.</h2>
+              <p className="mt-8 max-w-[56ch] text-[17px] leading-[1.7] text-white/55 md:text-[18px]">
+                Layanan kami merancang sekaligus menerapkan solusi AI: chatbot, basis pengetahuan,
+                otomasi proses bisnis, integrasi API, sampai sistem multi-agen. Semuanya disesuaikan
+                dengan kebutuhan dan kesiapan sistem yang Anda miliki.
+              </p>
+            </div>
           </div>
-          <div className="js-layanan-pop mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {SERVICES.map((service) => {
+          <div className="js-layanan-pop mt-16 border-b border-white/[0.12] md:mt-24">
+            {SERVICES.map((service, idx) => {
               const Icon = service.icon;
+              const stepNum = String(idx + 1).padStart(2, "0");
               return (
-                <BorderGlow
+                <article
                   key={service.title}
-                  borderRadius={22}
-                  backgroundColor="#090b12"
-                  glowColor="200 90 70"
-                  colors={["#ffffff", "#d4d4d8", "#a1a1aa"]}
-                  className="group h-full"
+                  className="js-service-card group relative grid items-center gap-6 py-8 transition-colors duration-500 hover:bg-white/[0.03] md:grid-cols-[90px_1.2fr_1fr_220px] md:gap-10 md:px-4 md:py-10"
                 >
-                  <div className="relative flex h-full flex-col overflow-hidden rounded-[22px] p-6">
-                    {service.material && (
-                      <div className="relative mb-5 aspect-[16/9] overflow-hidden rounded-xl border border-white/[0.07] bg-[#05060a]">
-                        <Image
-                          src={service.material}
-                          alt={service.title}
-                          fill
-                          sizes="(min-width:1024px) 30vw, (min-width:640px) 45vw, 90vw"
-                          quality={90}
-                          className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-                        />
-                        <div
-                          aria-hidden
-                          className="absolute inset-0 bg-gradient-to-t from-[#090b12]/80 via-transparent to-transparent"
-                        />
-                      </div>
-                    )}
-                    <div className="flex items-center gap-3">
-                      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.04] text-[#7dd3fc]">
-                        <Icon className="size-4" strokeWidth={1.7} />
-                      </span>
-                      <h3 className="text-[17px] font-medium tracking-[-0.01em] text-white">
-                        {service.title}
-                      </h3>
+                  <span
+                    aria-hidden
+                    className="js-row-line absolute inset-x-0 top-0 h-px bg-white/[0.14]"
+                  />
+                  <span className="font-mono text-[12px] tracking-[0.2em] text-white/35 transition-colors duration-300 group-hover:text-white">
+                    {stepNum}
+                  </span>
+                  <h3 className="flex items-center gap-4 text-[clamp(1.5rem,2.6vw,2.5rem)] font-medium leading-[1.05] tracking-[-0.04em] text-white">
+                    <Icon
+                      className="size-6 shrink-0 text-white/40 transition-colors duration-300 group-hover:text-white"
+                      strokeWidth={1.5}
+                    />
+                    {service.title}
+                  </h3>
+                  <p className="text-[15px] leading-[1.65] text-white/55 transition-colors duration-300 group-hover:text-white/80">
+                    {service.body}
+                  </p>
+                  {service.material && (
+                    <div className="js-row-img relative aspect-[16/10] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0c0c0c] md:justify-self-end md:w-full">
+                      <Image
+                        src={service.material}
+                        alt={service.title}
+                        fill
+                        sizes="(min-width:768px) 220px, 90vw"
+                        quality={90}
+                        className="object-cover grayscale transition-[transform,filter] duration-700 ease-out group-hover:scale-105 group-hover:grayscale-0"
+                      />
                     </div>
-                    <p className="mt-3 text-[14px] leading-[1.65] text-white/60">{service.body}</p>
-                  </div>
-                </BorderGlow>
+                  )}
+                </article>
               );
             })}
           </div>
@@ -1169,7 +1082,7 @@ export default function Landing() {
       {/* 5b · Integrasi: peta orbit — latar luar angkasa full-bleed */}
       <section
         id="integrasi"
-        className="js-section-reveal relative isolate scroll-mt-28 overflow-hidden bg-[#06070d] py-20 md:py-28"
+        className="js-section-reveal relative isolate scroll-mt-28 overflow-hidden bg-[#06070d]/55 py-14 md:py-20"
       >
         {/* Bintang + gelap pekat, melebar sampai tepi kiri/kanan halaman. */}
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
@@ -1183,14 +1096,15 @@ export default function Landing() {
         </div>
 
         <div className={SHELL}>
-          <div className="mx-auto max-w-[720px] text-center">
+          <div className="mx-auto max-w-[900px] text-center">
+            <p className={`${LABEL} mb-8`}>Integrasi</p>
             <h2 className={H2}>Integrasikan AI ke dalam aplikasi Anda.</h2>
-            <p className="mx-auto mt-5 max-w-[62ch] text-center text-[18px] leading-[1.75] text-white/60 md:text-[19px]">
+            <p className="mx-auto mt-8 max-w-[56ch] text-center text-[17px] leading-[1.7] text-white/55 md:text-[18px]">
               Sambungkan AI ke chat, dokumen, sampai pembayaran, supaya seluruh alat kerja Anda
               terhubung.
             </p>
           </div>
-          <div className="mt-12 md:mt-16">
+          <div className="js-integrasi-orbit mt-12 md:mt-16">
             <IntegrationOrbit items={INTEGRATIONS} />
           </div>
         </div>
@@ -1199,102 +1113,81 @@ export default function Landing() {
       {/* 6 · Project Launch: proyek yang sudah jalan */}
       <section
         id="karya"
-        className="js-section-reveal relative isolate scroll-mt-28 overflow-hidden bg-[#070913] py-20 md:py-28"
+        className="js-section-reveal relative isolate scroll-mt-28 overflow-hidden bg-[#070913]/55 py-14 md:py-20"
       >
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,rgba(56,189,248,0.07),transparent_60%)]"
         />
         <div className={SHELL}>
-          <div className="js-launch-head mx-auto max-w-[760px] text-center">
+          <div className="js-launch-head grid gap-10 md:grid-cols-[1fr_2.2fr] md:gap-16">
+            <p className={LABEL}>Project</p>
             <h2 className={`${H2}`}>Sistem yang sudah jalan, lengkap dengan operasionalnya.</h2>
-            <div className="js-launch-line mx-auto mt-6 h-px w-full max-w-[360px] origin-left scale-x-0 bg-gradient-to-r from-transparent via-white/25 to-transparent" />
           </div>
-          <div className="js-launch-list mt-12">
-            <ChromaGrid
-              items={PROJECTS.map((project, idx) => ({
-                image: project.image,
-                title: project.name,
-                subtitle: `${project.tag} — ${project.stack}`,
-                accent: idx === 0 ? "#7c3aed" : idx === 1 ? "#6366f1" : "#14b8a6",
-                alt: project.name,
-              }))}
-              columns={3}
-              gap={20}
-              aspectRatio="16 / 10"
-              cardRadius={20}
-              theme="dark"
-              reveal="spotlight"
+          <div className="js-launch-line mt-12 h-px w-full origin-left scale-x-0 bg-white/20" />
+          <div className="relative mt-16 h-[420px] w-full md:mt-24 md:h-[560px]">
+            <FlexCarousel
+              items={SHOWCASE_ITEMS}
+              preset="liquid"
+              intro="rise"
+              cardHeight={0.5}
+              gap={12}
+              squeeze={0.2}
+              focusOnClick
+              captions
             />
           </div>
         </div>
       </section>
 
-      {/* 7 · FAQ: kolom 700px terpusat */}
+      {/* 7 · FAQ: dua kolom editorial, akordeon terisolasi tanpa reflow berat */}
       <section
         id="faq"
-        className="js-section-reveal relative isolate scroll-mt-28 overflow-hidden bg-[#08070f] py-20 md:py-28"
+        className="js-section-reveal relative isolate scroll-mt-28 overflow-hidden bg-[#08070f]/55 py-14 md:py-20"
       >
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_bottom_right,rgba(139,92,246,0.07),transparent_55%)]"
         />
-        <div className={NARROW}>
-          <h2 className={`${H2} text-center`}>Kami punya jawabannya.</h2>
-          <div className="js-reveal faq-list mt-10">
-            {FAQ.map(({ q, a }) => (
-              <details key={q} name="faq" className="faq-item group border-b border-white/[0.08]">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-[16px] marker:hidden [&::-webkit-details-marker]:hidden">
-                  <span className="text-white/90 transition-colors group-hover:text-white">
-                    {q}
-                  </span>
-                  <Plus
-                    className="size-4 shrink-0 text-white/45 transition-transform duration-300 group-open:rotate-45"
-                    strokeWidth={1.7}
-                  />
-                </summary>
-                <p className="pb-5 text-[15px] leading-[1.65] text-white/60">{a}</p>
-              </details>
-            ))}
+        <div className={SHELL}>
+          <div className="grid gap-10 md:grid-cols-[1fr_2.2fr] md:gap-16">
+            <div>
+              <p className={LABEL}>FAQ</p>
+              <h2 className={`${H2} mt-8`}>Kami punya jawabannya.</h2>
+            </div>
+            <FaqSection items={FAQ} />
           </div>
         </div>
       </section>
 
-      {/* 8 · CTA penutup terpusat */}
-      <section className="js-section-reveal relative isolate overflow-hidden bg-[#05060a] py-24 text-center md:py-32">
+      {/* 8 · CTA Penawaran & Proses Kerja ITZ AI */}
+      <section className="js-section-reveal relative isolate overflow-hidden bg-[#05060a]/60 py-20 text-center md:py-28">
         <div
           aria-hidden
-          className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[620px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(125,211,252,0.14),rgba(139,92,246,0.07)_45%,transparent_72%)] blur-2xl"
+          className="pointer-events-none absolute -top-24 left-1/2 h-80 w-[760px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(125,211,252,0.16),rgba(139,92,246,0.08)_48%,transparent_74%)]"
         />
-        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-45">
-          <Stars />
-        </div>
         <div className={`${SHELL} relative`}>
-          <p className="relative font-mono text-[11px] uppercase tracking-[0.2em] text-white/50">
-            <ShinyText text="Mulai dari alur kerja Anda" speed={4} />
+          <p className={`${LABEL} relative`}>
+            <ShinyText text="Penawaran & Proses Kerja" speed={4} />
           </p>
-          <h2 className={`${H2} relative mx-auto mt-4 max-w-[22ch]`}>
+          <h2 className={`${H2} relative mx-auto mt-8 max-w-[16ch]`}>
             Siap mengotomasi pekerjaan yang berulang?
           </h2>
-          <p className="relative mx-auto mt-5 max-w-[58ch] text-center text-[17px] leading-[1.75] text-white/60 md:text-[18px]">
-            Ceritakan alurnya. Saya bantu petakan mana yang bisa dibantu AI, mana yang lebih baik
-            dibiarkan sederhana.
+          <p className="relative mx-auto mt-6 max-w-[58ch] text-center text-[17px] leading-[1.7] text-white/55 md:text-[18px]">
+            Dari pemetaan alur, pilihan paket integrasi atau aplikasi penuh, sampai serah terima di
+            produksi—satu proses kerja yang jelas dengan satu pintu tanggung jawab.
           </p>
-          <div className="relative mt-9 flex flex-wrap items-center justify-center gap-3">
-            <StarBorder as="span" color="#7dd3fc" className="js-magnet inline-flex">
-              <Link href="/chat" className={PILL}>
-                Mulai discovery
-              </Link>
-            </StarBorder>
+          <div className="relative mt-12 md:mt-14">
+            <CtaProcessStepper />
           </div>
-          <p className="relative mt-6 font-mono text-[11px] uppercase tracking-[0.14em] text-white/40">
-            Tanpa komitmen · Tanpa sales call
+          <p className="relative mt-7 font-mono text-[11px] uppercase tracking-[0.16em] text-white/40">
+            Cakupan & biaya transparan · Tanpa bongkar sistem lama · Opsi cloud sendiri
           </p>
         </div>
       </section>
 
       {/* 9 · Footer: 4 kolom + bilah legal (pola referensi) */}
-      <footer className="border-t border-white/[0.08]">
+      <footer className="overflow-hidden border-t border-white/[0.12]">
         <div
           className={`${SHELL} grid gap-10 py-14 text-[12px] md:grid-cols-[1.8fr_1fr_1fr_1fr] md:py-16`}
         >
@@ -1375,7 +1268,7 @@ export default function Landing() {
           <div
             className={`${SHELL} flex flex-col gap-2 text-[12px] text-white/35 sm:flex-row sm:items-center sm:justify-between`}
           >
-            <p>© 2026 ITZ AI</p>
+            <p className="font-mono uppercase tracking-[0.14em]">© 2026 ITZ AI</p>
             <p>
               By{" "}
               <a href={CONTACT} className="text-white/55 transition-colors hover:text-white">
@@ -1383,6 +1276,12 @@ export default function Landing() {
               </a>
             </p>
           </div>
+        </div>
+        <div
+          aria-hidden
+          className="js-wordmark select-none whitespace-nowrap text-center font-heading text-[clamp(5rem,26vw,24rem)] font-medium leading-[0.8] tracking-[-0.07em] text-white/[0.06] [mask-image:linear-gradient(to_bottom,black_40%,transparent)]"
+        >
+          ITZ AI
         </div>
       </footer>
     </main>

@@ -31,9 +31,9 @@ export default function ClickSpark({
     // Kanvas sengaja tidak dialokasikan sampai klik pertama: layer full-screen
     // yang selalu ada membebani compositor walau kosong.
     canvas.style.display = "none";
-    const resize = () => {
-      canvas.width = window.innerWidth * dpr;
-      canvas.height = window.innerHeight * dpr;
+    const resize = (w: number, h: number) => {
+      canvas.width = w;
+      canvas.height = h;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       canvas.style.display = "block";
     };
@@ -66,8 +66,10 @@ export default function ClickSpark({
 
     const onClick = (event: MouseEvent) => {
       if ((event as PointerEvent).pointerType === "touch") return;
-      if (canvas.width !== window.innerWidth * dpr || canvas.height !== window.innerHeight * dpr) {
-        resize();
+      const w = Math.round(window.innerWidth * dpr);
+      const h = Math.round(window.innerHeight * dpr);
+      if (canvas.width !== w || canvas.height !== h) {
+        resize(w, h);
       }
       const start = performance.now();
       for (let i = 0; i < count; i += 1) {

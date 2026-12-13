@@ -566,45 +566,43 @@
   }
 }
 
-/* landing: FAQ buka/tutup dianimasikan native lewat ::details-content —
-   tanpa JS per frame. Browser tanpa dukungan hanya "snap" (tetap benar). */
-.faq-list {
-  interpolate-size: allow-keywords;
+/* landing: FAQ ditangani oleh komponen FaqSection (grid-template-rows tanpa content-visibility) */
+
+/* landing: Stepper penawaran & proses di CTA (rail desktop lebih lega & panel kaca gelap) */
+.itz-offer-stepper.stepper--vertical .stepper__header {
+  width: 244px;
 }
-.faq-item::details-content {
-  content-visibility: hidden;
-  block-size: 0;
-  overflow: clip;
-  transition:
-    content-visibility 0.26s allow-discrete,
-    block-size 0.26s ease;
+.itz-offer-stepper .stepper__track[data-layout="rail"] {
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
-.faq-item[open]::details-content {
-  content-visibility: visible;
-  block-size: auto;
+.itz-offer-stepper .stepper__track[data-layout="rail"] .stepper__segment {
+  padding: 12px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .faq-item::details-content {
-    transition: none;
-  }
+.itz-offer-stepper .stepper__footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin-top: 18px;
+  padding-top: 16px;
 }
 
-/* Vignette hero: tiga gradient digabung jadi satu layer. */
+/* Vignette hero: tiga gradient hitam murni lebih dalam & sinematik. */
 .hero-vignette {
   background:
-    radial-gradient(90% 70% at 50% 38%, transparent 30%, rgba(5, 6, 10, 0.55) 78%, #05060a 100%),
-    linear-gradient(180deg, #05060a, rgba(5, 6, 10, 0.35) 60%, transparent) top / 100% 11rem
+    radial-gradient(85% 65% at 50% 42%, transparent 15%, rgba(0, 0, 0, 0.72) 65%, #000000 95%),
+    linear-gradient(180deg, #000000, rgba(0, 0, 0, 0.55) 55%, transparent) top / 100% 16rem
       no-repeat,
-    linear-gradient(0deg, #05060a, rgba(5, 6, 10, 0.5) 55%, transparent) bottom / 100% 18rem
+    linear-gradient(0deg, #000000, rgba(0, 0, 0, 0.7) 55%, transparent) bottom / 100% 24rem
       no-repeat;
 }
 
-/* Vignette tepi layar untuk section setelah hero: framing sinematik tanpa
-   menutup konten. Statis → tidak ada kerja per frame. */
+/* Vignette tepi layar hitam murni: framing sinematik lebih lebar tanpa menutup konten. */
 .page-vignette {
   background:
-    linear-gradient(180deg, rgba(5, 6, 10, 0.78), rgba(5, 6, 10, 0) 15vh) top / 100% 15vh no-repeat,
-    linear-gradient(0deg, rgba(5, 6, 10, 0.82), rgba(5, 6, 10, 0) 13vh) bottom / 100% 13vh no-repeat;
+    linear-gradient(180deg, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0) 26vh) top / 100% 26vh no-repeat,
+    linear-gradient(0deg, rgba(0, 0, 0, 0.94), rgba(0, 0, 0, 0) 24vh) bottom / 100% 24vh no-repeat,
+    linear-gradient(90deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0) 10vw) left / 10vw 100% no-repeat,
+    linear-gradient(270deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0) 10vw) right / 10vw 100% no-repeat;
 }
 
 /* Garis orbit bercahaya; glow statis (tak dianimasikan) → murah. */
@@ -692,142 +690,98 @@
     linear-gradient(180deg, var(--obsidian-0), #07080d 45%, var(--obsidian-1));
 }
 
-/* Chat: meja kerja gaya Claude. Ivory hangat + satu aksen clay, tanpa wash warna. */
+/* Chat: menyatu penuh dengan sistem visual Landing Page (obsidian · kaca · spektral). */
 .chat-field {
   position: relative;
-  --chat-grain: 0.045;
-  --chat-bg: #f4efe6;
-  --chat-card: #fbf7ee;
-  --chat-raised: #e9e2d5;
-  --chat-line: rgba(43, 38, 32, 0.13);
-  --chat-text: #2b2620;
-  --chat-secondary: #4c463c;
-  --chat-muted: #665e51;
-  --chat-accent: #d97757;
-  --chat-accent-ink: #a9471f;
-  --chat-danger: #b42318;
-  --chat-danger-bg: rgba(180, 35, 24, 0.07);
-  --chat-danger-line: rgba(180, 35, 24, 0.25);
-  --chat-ok: #047857;
-  --chat-warn: #b45309;
-  --chat-info: #0369a1;
-  background-color: var(--chat-bg);
-  color: var(--chat-text);
-  transition:
-    background-color 0.3s ease,
-    color 0.3s ease;
-}
-
-/* Chat punya tema sendiri: jangan biarkan body hitam dari tema global tampil
-   lewat overscroll atau celah di sekitar composer. */
-body:has(.chat-field) {
-  background: #f4efe6;
-}
-body:has(.chat-field[data-theme="dark"]) {
-  background: #262624;
-}
-
-/* Noise kertas statis: tekstur tipis tanpa request gambar, tidak ikut scroll. */
-.chat-field::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: var(--chat-grain);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E");
-  background-size: 180px 180px;
-}
-
-/* Tema gelap: graphite hangat Claude, aksen clay sama. */
-.chat-field[data-theme="dark"] {
-  --chat-grain: 0.04;
   --chat-bg: #05060a;
-  --chat-card: #0c0e16;
-  --chat-raised: #141722;
-  --chat-line: rgba(255, 255, 255, 0.1);
-  --chat-text: #fafafa;
-  --chat-secondary: rgba(250, 250, 250, 0.72);
-  --chat-muted: rgba(250, 250, 250, 0.48);
+  --chat-card: #0a0d15;
+  --chat-raised: #121624;
+  --chat-line: rgba(255, 255, 255, 0.09);
+  --chat-text: #f7f8f8;
+  --chat-secondary: rgba(247, 248, 248, 0.72);
+  --chat-muted: rgba(247, 248, 248, 0.45);
   --chat-accent: #7dd3fc;
   --chat-accent-ink: #bae6fd;
   --chat-danger: #fca5a5;
-  --chat-danger-bg: rgba(248, 113, 113, 0.12);
-  --chat-danger-line: rgba(248, 113, 113, 0.3);
+  --chat-danger-bg: rgba(248, 113, 113, 0.11);
+  --chat-danger-line: rgba(248, 113, 113, 0.28);
   --chat-ok: #34d399;
   --chat-warn: #fbbf24;
   --chat-info: #38bdf8;
+  background-color: var(--chat-bg);
+  color: var(--chat-text);
 }
 
-/* Prose pada tema gelap: warna teks dibalik, aksen tetap lewat token. */
-.chat-field[data-theme="dark"] .prose-itz :where(h2),
-.chat-field[data-theme="dark"] .prose-itz :where(strong) {
-  color: rgb(245 244 239);
-}
-.chat-field[data-theme="dark"] .prose-itz :where(hr) {
-  border-top-color: rgba(245, 244, 239, 0.1);
-}
-.chat-field[data-theme="dark"] .prose-itz :where(blockquote) {
-  color: rgb(194 192 182);
-  background: rgba(217, 119, 87, 0.12);
-}
-.chat-field[data-theme="dark"] .prose-itz :where(:not(pre) > code) {
-  background: rgba(245, 244, 239, 0.06);
-  border-color: rgba(245, 244, 239, 0.09);
-  color: rgb(236 187 165);
-}
-.chat-field[data-theme="dark"] .prose-itz :where(pre) {
-  border-color: rgba(245, 244, 239, 0.08);
-  background: #1b1b1a;
-}
-.chat-field[data-theme="dark"] .prose-itz :where(pre code) {
-  color: rgb(229 229 226);
-}
-.chat-field[data-theme="dark"] .prose-itz :where(pre code .keyword) {
-  color: rgb(199 146 234);
-}
-.chat-field[data-theme="dark"] .prose-itz :where(pre code .string) {
-  color: rgb(163 230 53);
-}
-.chat-field[data-theme="dark"] .prose-itz :where(pre code .function) {
-  color: rgb(129 212 250);
-}
-.chat-field[data-theme="dark"] .prose-itz :where(pre code .comment) {
-  color: rgb(160 154 145);
-}
-.chat-field[data-theme="dark"] .prose-itz :where(pre code .number) {
-  color: rgb(251 191 36);
-}
-.chat-field[data-theme="dark"] .prose-itz :where(pre code .operator) {
-  color: rgb(248 113 113);
-}
-.chat-field[data-theme="dark"] .prose-itz :where(table) {
-  border-color: rgba(245, 244, 239, 0.1);
-}
-.chat-field[data-theme="dark"] .prose-itz :where(th) {
-  background: rgba(245, 244, 239, 0.05);
-  color: rgb(245 244 239);
-  border-bottom-color: rgba(245, 244, 239, 0.1);
-}
-.chat-field[data-theme="dark"] .prose-itz :where(td) {
-  border-bottom-color: rgba(245, 244, 239, 0.06);
-}
-.chat-field[data-theme="dark"] .prose-itz :where(tbody tr:hover td) {
-  background: rgba(245, 244, 239, 0.03);
+body:has(.chat-field) {
+  background: #05060a;
 }
 
-/* Scrollbar mengikuti tema (global memakai thumb putih, khusus tema gelap). */
+/* Prose pada tema obsidian landing: kontras tinggi + aksen spektral cyan/violet. */
+.chat-field .prose-itz :where(h1, h2, h3),
+.chat-field .prose-itz :where(strong) {
+  color: #ffffff;
+}
+.chat-field .prose-itz :where(h3) {
+  color: #bae6fd;
+}
+.chat-field .prose-itz :where(hr) {
+  border-top-color: rgba(255, 255, 255, 0.09);
+}
+.chat-field .prose-itz :where(blockquote) {
+  border-left-color: #7dd3fc;
+  color: rgba(241, 245, 249, 0.82);
+  background: linear-gradient(90deg, rgba(125, 211, 252, 0.09), rgba(139, 92, 246, 0.04));
+}
+.chat-field .prose-itz :where(:not(pre) > code) {
+  background: rgba(125, 211, 252, 0.08);
+  border-color: rgba(125, 211, 252, 0.18);
+  color: #bae6fd;
+}
+.chat-field .prose-itz :where(pre) {
+  border-color: rgba(255, 255, 255, 0.09);
+  background: #05070d;
+}
+.chat-field .prose-itz :where(pre code) {
+  color: #e2e8f0;
+}
+.chat-field .prose-itz :where(pre code .keyword) {
+  color: #c4b5fd;
+}
+.chat-field .prose-itz :where(pre code .string) {
+  color: #6ee7b7;
+}
+.chat-field .prose-itz :where(pre code .function) {
+  color: #7dd3fc;
+}
+.chat-field .prose-itz :where(pre code .comment) {
+  color: rgba(148, 163, 184, 0.75);
+}
+.chat-field .prose-itz :where(pre code .number) {
+  color: #fcd34d;
+}
+.chat-field .prose-itz :where(pre code .operator) {
+  color: #f472b6;
+}
+.chat-field .prose-itz :where(table) {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.chat-field .prose-itz :where(th) {
+  background: rgba(255, 255, 255, 0.04);
+  color: #f8fafc;
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+.chat-field .prose-itz :where(td) {
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+.chat-field .prose-itz :where(tbody tr:hover td) {
+  background: rgba(255, 255, 255, 0.025);
+}
+
 .chat-field *::-webkit-scrollbar-thumb {
-  background: rgba(31, 30, 29, 0.18);
+  background: rgba(255, 255, 255, 0.14);
 }
 .chat-field * {
-  scrollbar-color: rgba(31, 30, 29, 0.18) transparent;
-}
-.chat-field[data-theme="dark"] *::-webkit-scrollbar-thumb {
-  background: rgba(245, 244, 239, 0.18);
-}
-.chat-field[data-theme="dark"] * {
-  scrollbar-color: rgba(245, 244, 239, 0.18) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
 }
 
 /* Satu set ikon: satu stroke. Lucide default 2; chat memakai 1.5. */

@@ -498,23 +498,27 @@ export default function BusinessIntelligencePanel({
 
   return (
     <div
-      className={`rounded-xl border border-[var(--chat-line)] bg-[var(--chat-card)] ${className}`}
+      className={`relative overflow-hidden rounded-[24px] border border-white/[0.09] bg-[#0a0d16]/85 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.92)] backdrop-blur-xl ${className}`}
     >
-      <div className="px-4 pb-3 pt-3.5">
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-sky-300/45 to-transparent"
+      />
+      <div className="px-4 pb-3.5 pt-4">
         <div className="flex items-center gap-2">
-          <h2 className="text-[13px] font-medium text-[var(--chat-text)]">Berkas kerja</h2>
-          {loading && (
-            <Loader2 className="size-3.5 animate-spin text-[var(--chat-muted)]" aria-hidden />
-          )}
-          <span className="ml-auto inline-flex items-center gap-1.5 text-[11.5px] text-[var(--chat-secondary)]">
-            <span className="size-1.5 rounded-full bg-[var(--chat-accent)]" />
+          <h2 className="font-mono text-[11px] uppercase tracking-[0.18em] text-white/80">
+            Berkas Kerja
+          </h2>
+          {loading && <Loader2 className="size-3.5 animate-spin text-[#7dd3fc]" aria-hidden />}
+          <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 text-[11px] text-[var(--chat-secondary)]">
+            <span className="size-1.5 rounded-full bg-[#7dd3fc] shadow-[0_0_8px_#7dd3fc]" />
             {stageLabel}
           </span>
         </div>
-        <div className="mt-2.5 h-0.5 overflow-hidden rounded-full bg-[var(--chat-line)]">
+        <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/[0.07]">
           <div
-            className="h-full rounded-full bg-[var(--chat-accent)]/70 transition-[width] duration-500"
-            style={{ width: `${Math.max(4, progress)}%` }}
+            className="h-full rounded-full bg-gradient-to-r from-violet-400 via-sky-400 to-[#7dd3fc] transition-[width] duration-500"
+            style={{ width: `${Math.max(5, progress)}%` }}
           />
         </div>
       </div>

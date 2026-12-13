@@ -144,11 +144,18 @@ export default function BriefPanel({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#201d19]/50 p-4 backdrop-blur-sm sm:p-8">
-      <div className="my-auto w-full max-w-3xl rounded-2xl border border-[var(--chat-line)] bg-[var(--chat-card)] p-5 shadow-[0_30px_80px_-40px_rgba(30,26,21,0.6)] sm:p-6">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-md sm:p-8">
+      <div className="relative my-auto w-full max-w-3xl overflow-hidden rounded-[28px] border border-white/[0.1] bg-[#0a0d16]/95 p-5 shadow-[0_36px_90px_-30px_rgba(0,0,0,0.95),0_0_60px_-24px_rgba(125,211,252,0.16)] sm:p-7">
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-sky-300/55 to-transparent"
+        />
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="font-serif text-[22px] font-normal tracking-[-0.01em] text-[var(--chat-text)]">
+            <p className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#7dd3fc]">
+              ITZ AI · Dokumen Brief
+            </p>
+            <h2 className="mt-2 font-heading text-[clamp(1.35rem,2.4vw,1.75rem)] font-medium tracking-[-0.03em] text-white">
               {result ? "Brief proyek Anda siap" : "Simpan brief proyek"}
             </h2>
             <p className="mt-1.5 max-w-[58ch] text-[13.5px] leading-[1.6] text-[var(--chat-secondary)]">
@@ -229,7 +236,7 @@ export default function BriefPanel({
               type="button"
               onClick={() => void submit()}
               disabled={loading}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--chat-text)] px-5 text-[14px] font-medium text-[var(--chat-bg)] transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#7dd3fc] px-5 text-[14px] font-semibold text-[#05060a] shadow-[0_10px_28px_-10px_rgba(125,211,252,0.65)] transition-transform hover:scale-[1.01] disabled:opacity-50"
             >
               {loading ? (
                 <Loader2 className="size-4 animate-spin" />
