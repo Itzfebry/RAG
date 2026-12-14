@@ -152,8 +152,8 @@ export default function BriefPanel({
         />
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#7dd3fc]">
-              ITZ AI · Dokumen Brief
+            <p className="text-[10.5px] uppercase tracking-[0.2em] text-[#7dd3fc]">
+              ITZ AI — Dokumen Brief
             </p>
             <h2 className="mt-2 font-heading text-[clamp(1.35rem,2.4vw,1.75rem)] font-medium tracking-[-0.03em] text-white">
               {result ? "Brief proyek Anda siap" : "Simpan brief proyek"}
@@ -194,11 +194,10 @@ export default function BriefPanel({
                     key={key}
                     type="button"
                     onClick={() => setChannel(key)}
-                    className={`rounded-full border px-3 py-1.5 text-[12.5px] transition-colors ${
-                      channel === key
-                        ? "border-[var(--chat-accent)]/50 bg-[var(--chat-accent)]/12 text-[var(--chat-accent-ink)]"
-                        : "border-[var(--chat-line)] text-[var(--chat-muted)] hover:text-[var(--chat-text)]"
-                    }`}
+                    className={`rounded-full border px-3 py-1.5 text-[12.5px] transition-colors ${channel === key
+                      ? "border-[var(--chat-accent)]/50 bg-[var(--chat-accent)]/12 text-[var(--chat-accent-ink)]"
+                      : "border-[var(--chat-line)] text-[var(--chat-muted)] hover:text-[var(--chat-text)]"
+                      }`}
                   >
                     {CHANNEL_LABEL[key]}
                   </button>

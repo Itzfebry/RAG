@@ -144,37 +144,37 @@ export const SERVICES = [
   {
     icon: Boxes,
     title: "Aplikasi AI end-to-end",
-    body: "Pemetaan masalah, arsitektur, pembangunan, deploy, dan serah terima. Satu pekerjaan, satu tanggung jawab.",
+    body: "Kami tangani mulai dari pemetaan masalah, arsitektur, pembuatan, sampai sistem dipakai tim Anda.",
     material: "/landing/layanan-agent.webp",
   },
   {
     icon: MessagesSquare,
     title: "Chatbot & basis pengetahuan",
-    body: "Menjawab dari dokumen, SOP, produk, atau katalog sendiri, bisa dibatasi hanya ke sumber itu.",
+    body: "Menjawab pertanyaan pelanggan atau tim langsung dari dokumen, SOP, dan katalog produk Anda.",
     material: "/landing/layanan-chatbot.webp",
   },
   {
     icon: Database,
     title: "RAG & pencarian semantik",
-    body: "Chunking, embedding asimetris, dan hybrid retrieval agar AI menjawab akurat dari data internal Anda.",
+    body: "Mencari jawaban akurat di dalam arsip dokumen internal perusahaan Anda, lengkap dengan sumbernya.",
     material: "/landing/layanan-rag.webp",
   },
   {
     icon: Workflow,
     title: "Otomasi alur kerja",
-    body: "Menempel ke alur kerja yang ada: pemrosesan dokumen, entri data, laporan berkala, notifikasi tim.",
+    body: "Mengambil alih pekerjaan berulang: membaca dokumen masuk, mencatat data, menyusun laporan rutin, dan mengirim notifikasi ke tim.",
     material: "/landing/layanan-automation.webp",
   },
   {
     icon: Wrench,
     title: "Integrasi API & sistem lama",
-    body: "Menghubungkan POS, database, webhook, dan layanan pihak ketiga tanpa membongkar sistem yang sudah jalan.",
+    body: "Menyambungkan AI ke kasir, database, dan layanan yang sudah Anda pakai lewat API atau webhook tanpa membongkar sistem lama.",
     material: "/landing/layanan-api.webp",
   },
   {
     icon: Bot,
     title: "Orchestrator multi-agen",
-    body: "Koordinasi beberapa agen spesialis dengan guardrail, audit trail, kuota, dan pemantauan biaya.",
+    body: "Mengatur beberapa peran AI untuk alur kerja kompleks, lengkap dengan batasan akses, catatan aktivitas, dan kontrol biaya token.",
     material: "/landing/layanan-multiagent.webp",
   },
 ];
@@ -211,27 +211,19 @@ export const OFFER_EMAIL =
 
 export const FAQ = [
   {
-    q: "Data kami masih berantakan. Bisa mulai dari situ?",
-    a: "Justru dari situ paling sering dimulai. Dokumen, spreadsheet, catatan, sampai riwayat percakapan bisa jadi bahan awal. Data yang belum rapi bukan alasan untuk menunda langkah yang sudah jelas.",
+    q: "Kalau data kami masih tersebar di banyak file, apakah bisa mulai?",
+    a: "Bisa langsung mulai dari dokumen, spreadsheet, catatan operasional, atau riwayat chat yang sudah ada. Kami bantu rapikan alurnya sambil sistem dibangun, jadi tidak perlu menunggu semuanya sempurna dulu.",
   },
   {
-    q: "Apakah sistem yang sekarang harus diganti?",
-    a: "Tidak. AI disambungkan ke sistem yang sudah jalan lewat API, konektor, atau webhook, dan antarmuka baru hanya dibuat kalau memang perlu.",
+    q: "Apakah sistem yang sudah dipakai sekarang harus diganti?",
+    a: "Tidak perlu mengganti sistem lama. AI disambungkan ke aplikasi kasir, database, atau layanan yang sudah berjalan lewat API dan webhook, dan antarmuka baru hanya dibuat kalau memang dibutuhkan.",
   },
   {
-    q: "Berapa biaya bulanannya?",
-    a: "Pemakaian model jadi komponen terbesar. Biaya itu dikendalikan lewat kuota harian, cache hasil, pemilihan model per kebutuhan, serta laporan token per model.",
+    q: "Bagaimana cara mengontrol biaya pemakaian AI setiap bulan?",
+    a: "Biaya terbesar datang dari pemakaian model, jadi sistem dilengkapi batas kuota harian, cache untuk pertanyaan berulang, pemilihan model sesuai tingkat kerumitan tugas, serta laporan pemakaian token yang transparan.",
   },
   {
-    q: "Seberapa aman data kami diproses?",
-    a: "Akses dibatasi per peran, aktivitas admin tercatat di audit log, kunci akses model dienkripsi di server, dan permintaan dibatasi rate limit. Sistem juga bisa ditempatkan di akun cloud milik Anda sendiri.",
-  },
-  {
-    q: "Modelnya bisa diganti nanti?",
-    a: "Bisa. Sistem dibangun di atas API yang kompatibel dengan OpenAI, jadi Groq, OpenAI, Gemini, OpenRouter, Cloudflare, bahkan model yang di-host sendiri bisa dipakai tanpa membongkar aplikasi.",
-  },
-  {
-    q: "Berapa lama pengerjaannya?",
-    a: "Bergantung cakupan. Chatbot di atas data yang sudah tersedia jauh lebih cepat dibanding orchestrator yang menyentuh beberapa sistem sekaligus.",
+    q: "Bagaimana keamanan data bisnis dan akses tim dijaga?",
+    a: "Hak akses dibagi per peran, aktivitas penting tercatat di log, dan kredensial API disimpan terenkripsi di server. Jika diperlukan, seluruh sistem juga bisa dipasang langsung di server atau akun cloud milik Anda sendiri.",
   },
 ];

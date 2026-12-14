@@ -15,6 +15,7 @@ import GhostFibers from "@/components/GhostFibers";
 import ClickSpark from "@/components/ClickSpark";
 import StarBorder from "@/components/StarBorder";
 import CardNav from "@/components/CardNav";
+import ItzLogo from "@/components/ItzLogo";
 import CtaProcessStepper from "./CtaProcessStepper";
 import {
   CONTACT,
@@ -48,7 +49,7 @@ const SHOWCASE_ITEMS = PROJECTS.map((project) => ({
    grid 3×440 tanpa gap · FAQ 700px terpusat · footer 12px.
    Narasi halaman: Masalah → Layanan → Project Launch → Cara Kerja → FAQ. */
 const SHELL = "mx-auto w-full max-w-[1480px] px-5 md:px-10";
-const LABEL = "js-label font-mono text-[11px] uppercase tracking-[0.18em] text-white/45";
+const LABEL = "js-label text-[11px] uppercase tracking-[0.18em] text-white/45";
 const HEADLINE = "mx-auto w-full max-w-[904px] px-5 md:px-[52px]";
 const H1 =
   "text-balance font-heading text-[clamp(1.5rem,2.6vw,2rem)] font-normal leading-[1.2] tracking-[-0.02em]";
@@ -757,8 +758,9 @@ export default function Landing() {
             aria-hidden
             className="pointer-events-none absolute inset-x-8 bottom-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent opacity-30"
           />
-          <Link href="/" className="text-[15px] font-semibold">
-            ITZ AI
+          <Link href="/" className="inline-flex items-center gap-2.5 text-[15px] font-semibold">
+            <ItzLogo size={24} />
+            <span>ITZ AI</span>
           </Link>
           <div className="ml-auto flex items-center gap-8">
             {NAV.map((item) => (
@@ -775,7 +777,12 @@ export default function Landing() {
         </nav>
         <div className="lg:hidden">
           <CardNav
-            logo={<span className="text-[15px] font-semibold">ITZ AI</span>}
+            logo={
+              <span className="inline-flex items-center gap-2 text-[15px] font-semibold">
+                <ItzLogo size={22} />
+                <span>ITZ AI</span>
+              </span>
+            }
             logoHref="/"
             linkComponent={Link}
             items={[
@@ -852,11 +859,11 @@ export default function Landing() {
           {/* H1 dan paragraf hero sengaja tampil langsung (bukan opacity:0) agar LCP
               tidak tertahan animasi entrance. Gerak hanya transform. */}
           <h1 className={`${H1} js-hero-h1 relative mt-4`}>
-            Hadirkan Kecerdasan AI ke dalam Bisnis Anda.
+            Sistem AI Khusus untuk Cara Kerja Bisnis Anda.
           </h1>
           <p className={`${BODY} mx-auto mt-5 max-w-[54ch]`}>
-            Sambungkan AI ke aplikasi Anda, atau bangun aplikasi baru yang berdiri di atasnya,
-            sesuai kebutuhan integrasi maupun pengembangan khusus bisnis Anda.
+            Kami menyambungkan AI ke aplikasi yang sudah berjalan, atau membangun aplikasi baru yang
+            berdiri di atasnya sesuai kebutuhan tim Anda.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <span className="js-magnet inline-flex">
@@ -874,7 +881,7 @@ export default function Landing() {
                 glow={0.55}
                 className="transition-transform duration-300 hover:scale-[1.04]"
               >
-                Mulai discovery
+                Konsultasi gratis
               </StarBorder>
             </span>
           </div>
@@ -884,9 +891,7 @@ export default function Landing() {
           aria-hidden
           className="js-hero-cue pointer-events-none absolute bottom-6 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 md:flex"
         >
-          <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-white/35">
-            scroll
-          </span>
+          <span className="text-[10px] uppercase tracking-[0.24em] text-white/35">scroll</span>
           <span className="relative h-12 w-px overflow-hidden bg-white/10">
             <span className="hero-cue-run absolute inset-x-0 top-0 h-4 bg-gradient-to-b from-transparent via-white/70 to-transparent" />
           </span>
@@ -984,16 +989,15 @@ export default function Landing() {
         <div className={SHELL}>
           <div className="mx-auto max-w-[1000px] text-center">
             <p className={`${LABEL} mb-8`}>Masalah</p>
-            <h2 className={`${H2}`}>Apakah infrastruktur bisnis Anda siap menghadapi era AI?</h2>
+            <h2 className={`${H2}`}>Pekerjaan manual masih menyita waktu tim setiap hari?</h2>
           </div>
 
           {/* Narasi */}
           <div className="mt-14">
             <div className="js-masalah-lines mx-auto max-w-[62ch] space-y-5 text-center text-[18px] leading-[1.75] text-white/60 md:text-[19px]">
               <p>
-                Mengelola operasional dan menyatukan informasi dari banyak sistem terasa makin berat
-                bila dikerjakan manual, sementara pekerjaan berulang terus menyita waktu tim setiap
-                hari.
+                Setiap hari tim habis waktu membalas chat pelanggan yang sama, memindahkan data dari
+                dokumen ke spreadsheet, dan mengecek status antar aplikasi.
               </p>
               <p className="text-white/80">
                 <ShinyText
@@ -1009,8 +1013,8 @@ export default function Landing() {
                 />
               </p>
               <p>
-                Kami menyambungkan AI ke sistem yang sudah berjalan atau membangun aplikasi baru
-                berbasis AI, supaya alur kerja jadi lebih cepat dan tidak lagi dikerjakan manual.
+                Kami sambungkan AI ke alat kerja yang sudah berjalan atau membangun aplikasi baru
+                supaya pekerjaan berulang tidak lagi dikerjakan manual.
               </p>
             </div>
           </div>
@@ -1026,30 +1030,25 @@ export default function Landing() {
           <div className="grid gap-10 md:grid-cols-[1fr_2.2fr] md:gap-16">
             <p className={LABEL}>Layanan</p>
             <div>
-              <h2 className={H2}>Apa yang bisa ITZ AI lakukan.</h2>
+              <h2 className={H2}>Apa yang bisa ITZ AI kerjakan.</h2>
               <p className="mt-8 max-w-[56ch] text-[17px] leading-[1.7] text-white/55 md:text-[18px]">
-                Layanan kami merancang sekaligus menerapkan solusi AI: chatbot, basis pengetahuan,
-                otomasi proses bisnis, integrasi API, sampai sistem multi-agen. Semuanya disesuaikan
-                dengan kebutuhan dan kesiapan sistem yang Anda miliki.
+                Kami merancang sekaligus memasang chatbot, mesin pencari dokumen internal, otomasi
+                administrasi, integrasi API, sampai sistem multi-agen sesuai kesiapan sistem Anda.
               </p>
             </div>
           </div>
           <div className="js-layanan-pop mt-16 border-b border-white/[0.12] md:mt-24">
-            {SERVICES.map((service, idx) => {
+            {SERVICES.map((service) => {
               const Icon = service.icon;
-              const stepNum = String(idx + 1).padStart(2, "0");
               return (
                 <article
                   key={service.title}
-                  className="js-service-card group relative grid items-center gap-6 py-8 transition-colors duration-500 hover:bg-white/[0.03] md:grid-cols-[90px_1.2fr_1fr_220px] md:gap-10 md:px-4 md:py-10"
+                  className="js-service-card group relative grid items-center gap-6 py-8 transition-colors duration-500 hover:bg-white/[0.03] md:grid-cols-[1.2fr_1fr_220px] md:gap-10 md:px-4 md:py-10"
                 >
                   <span
                     aria-hidden
                     className="js-row-line absolute inset-x-0 top-0 h-px bg-white/[0.14]"
                   />
-                  <span className="font-mono text-[12px] tracking-[0.2em] text-white/35 transition-colors duration-300 group-hover:text-white">
-                    {stepNum}
-                  </span>
                   <h3 className="flex items-center gap-4 text-[clamp(1.5rem,2.6vw,2.5rem)] font-medium leading-[1.05] tracking-[-0.04em] text-white">
                     <Icon
                       className="size-6 shrink-0 text-white/40 transition-colors duration-300 group-hover:text-white"
@@ -1098,10 +1097,10 @@ export default function Landing() {
         <div className={SHELL}>
           <div className="mx-auto max-w-[900px] text-center">
             <p className={`${LABEL} mb-8`}>Integrasi</p>
-            <h2 className={H2}>Integrasikan AI ke dalam aplikasi Anda.</h2>
+            <h2 className={H2}>Terhubung dengan aplikasi yang sudah Anda pakai.</h2>
             <p className="mx-auto mt-8 max-w-[56ch] text-center text-[17px] leading-[1.7] text-white/55 md:text-[18px]">
-              Sambungkan AI ke chat, dokumen, sampai pembayaran, supaya seluruh alat kerja Anda
-              terhubung.
+              Sambungkan AI ke chat pelanggan, dokumen kerja, sampai sistem pembayaran supaya semua
+              alat tim Anda saling terhubung.
             </p>
           </div>
           <div className="js-integrasi-orbit mt-12 md:mt-16">
@@ -1122,7 +1121,7 @@ export default function Landing() {
         <div className={SHELL}>
           <div className="js-launch-head grid gap-10 md:grid-cols-[1fr_2.2fr] md:gap-16">
             <p className={LABEL}>Project</p>
-            <h2 className={`${H2}`}>Sistem yang sudah jalan, lengkap dengan operasionalnya.</h2>
+            <h2 className={`${H2}`}>Sistem yang sudah jalan di operasional nyata.</h2>
           </div>
           <div className="js-launch-line mt-12 h-px w-full origin-left scale-x-0 bg-white/20" />
           <div className="relative mt-16 h-[420px] w-full md:mt-24 md:h-[560px]">
@@ -1153,7 +1152,7 @@ export default function Landing() {
           <div className="grid gap-10 md:grid-cols-[1fr_2.2fr] md:gap-16">
             <div>
               <p className={LABEL}>FAQ</p>
-              <h2 className={`${H2} mt-8`}>Kami punya jawabannya.</h2>
+              <h2 className={`${H2} mt-8`}>Pertanyaan yang sering diajukan.</h2>
             </div>
             <FaqSection items={FAQ} />
           </div>
@@ -1167,22 +1166,15 @@ export default function Landing() {
           className="pointer-events-none absolute -top-24 left-1/2 h-80 w-[760px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(125,211,252,0.16),rgba(139,92,246,0.08)_48%,transparent_74%)]"
         />
         <div className={`${SHELL} relative`}>
-          <p className={`${LABEL} relative`}>
-            <ShinyText text="Penawaran & Proses Kerja" speed={4} />
-          </p>
-          <h2 className={`${H2} relative mx-auto mt-8 max-w-[16ch]`}>
-            Siap mengotomasi pekerjaan yang berulang?
+          <h2 className={`${H2} relative mx-auto max-w-[16ch]`}>
+            Siap merapikan pekerjaan yang berulang?
           </h2>
           <p className="relative mx-auto mt-6 max-w-[58ch] text-center text-[17px] leading-[1.7] text-white/55 md:text-[18px]">
-            Dari pemetaan alur, pilihan paket integrasi atau aplikasi penuh, sampai serah terima di
-            produksi—satu proses kerja yang jelas dengan satu pintu tanggung jawab.
+            Lihat alur pengerjaan kami dari pemetaan awal sampai sistem dipakai.
           </p>
           <div className="relative mt-12 md:mt-14">
             <CtaProcessStepper />
           </div>
-          <p className="relative mt-7 font-mono text-[11px] uppercase tracking-[0.16em] text-white/40">
-            Cakupan & biaya transparan · Tanpa bongkar sistem lama · Opsi cloud sendiri
-          </p>
         </div>
       </section>
 
@@ -1194,7 +1186,7 @@ export default function Landing() {
           <div>
             <div className="text-[15px] font-semibold">ITZ AI</div>
             <p className="mt-4 max-w-[28ch] text-[13px] leading-[1.7] text-white/45">
-              AI yang menyatu dengan sistem dan cara kerja sehari-hari, sampai benar-benar dipakai.
+              Jasa pembuatan dan integrasi sistem AI yang langsung mengikuti cara kerja bisnis Anda.
             </p>
           </div>
           <div>
@@ -1268,7 +1260,7 @@ export default function Landing() {
           <div
             className={`${SHELL} flex flex-col gap-2 text-[12px] text-white/35 sm:flex-row sm:items-center sm:justify-between`}
           >
-            <p className="font-mono uppercase tracking-[0.14em]">© 2026 ITZ AI</p>
+            <p className="uppercase tracking-[0.14em]">© 2026 ITZ AI</p>
             <p>
               By{" "}
               <a href={CONTACT} className="text-white/55 transition-colors hover:text-white">

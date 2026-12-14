@@ -1,18 +1,13 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Newsreader } from "next/font/google";
+import { Geist, Newsreader } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import SmoothScroll from "@/components/smooth-scroll";
+import SplashScreen from "@/components/SplashScreen";
 
 const geist = Geist({
   subsets: ["latin"],
   variable: "--font-geist-sans",
-  display: "swap",
-});
-
-const geistMono = Geist_Mono({
-  subsets: ["latin"],
-  variable: "--font-geist-mono",
   display: "swap",
 });
 
@@ -42,11 +37,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="id"
-      className={cn("h-full dark", geist.variable, geistMono.variable, newsreader.variable)}
-    >
+    <html lang="id" className={cn("h-full dark", geist.variable, newsreader.variable)}>
       <body className="font-sans bg-background text-foreground antialiased h-full">
+        <SplashScreen />
         <SmoothScroll />
         {children}
       </body>

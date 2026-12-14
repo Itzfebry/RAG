@@ -188,7 +188,7 @@ export function IconStrip({ keys }: { keys: string[] }) {
           <span
             key={t.label}
             title={t.label}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.04] px-2.5 py-1 font-mono text-[11px] tracking-[0.04em] text-white/85 backdrop-blur-sm transition-colors hover:border-white/25"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.04] px-2.5 py-1 text-[11px] tracking-[0.04em] text-white/85 backdrop-blur-sm transition-colors hover:border-white/25"
           >
             <span
               aria-hidden

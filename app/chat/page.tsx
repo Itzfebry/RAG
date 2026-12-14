@@ -7,21 +7,17 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowUp,
-  ArrowUpRight,
   ChevronDown,
-  Compass,
   FileText,
   Loader2,
   LogOut,
   RotateCcw,
-  Sparkles,
   Square,
   X,
 } from "lucide-react";
 import Markdown from "@/components/chat/markdown";
 import { IconStrip } from "@/components/chat/IconTags";
 import { AnimatedContent, BlurText } from "@/components/chat/react-bits";
-import ShinyText from "@/components/ShinyText";
 import ClickSpark from "@/components/ClickSpark";
 import LatticeLoader from "@/components/LatticeLoader";
 import BriefPanel from "@/components/discovery/BriefPanel";
@@ -127,7 +123,7 @@ function ITZStreaming({ trace }: { trace?: string[] }) {
         />
       </div>
       {s.description && (
-        <p className="font-mono text-[11.5px] tracking-[0.02em] text-white/45">{s.description}</p>
+        <p className="text-[11.5px] tracking-[0.02em] text-white/45">{s.description}</p>
       )}
     </div>
   );
@@ -164,16 +160,16 @@ function discoveryStateForAI(state: DiscoveryState | null) {
   const profile = state.business_profile;
   const slots = state.slots
     ? Object.fromEntries(
-        Object.entries(state.slots).map(([key, slot]) => [
-          key,
-          {
-            key: slot.key,
-            value: text(slot.value),
-            status: slot.status,
-            acknowledged_unknown: slot.acknowledged_unknown,
-          },
-        ]),
-      )
+      Object.entries(state.slots).map(([key, slot]) => [
+        key,
+        {
+          key: slot.key,
+          value: text(slot.value),
+          status: slot.status,
+          acknowledged_unknown: slot.acknowledged_unknown,
+        },
+      ]),
+    )
     : undefined;
 
   return {
@@ -554,12 +550,12 @@ export default function DiscoveryPage() {
         prev.map((m) =>
           m.id === assistantMsg.id
             ? {
-                ...m,
-                statusKey: key,
-                statusTrace: m.statusTrace?.includes(key)
-                  ? m.statusTrace
-                  : [...(m.statusTrace ?? []), key],
-              }
+              ...m,
+              statusKey: key,
+              statusTrace: m.statusTrace?.includes(key)
+                ? m.statusTrace
+                : [...(m.statusTrace ?? []), key],
+            }
             : m,
         ),
       );
@@ -618,7 +614,7 @@ export default function DiscoveryPage() {
         }
         throw new Error(
           detail ||
-            (res.status >= 500 ? SERVER_UNAVAILABLE_MESSAGE : `Permintaan gagal (${res.status}).`),
+          (res.status >= 500 ? SERVER_UNAVAILABLE_MESSAGE : `Permintaan gagal (${res.status}).`),
         );
       }
 
@@ -753,9 +749,8 @@ export default function DiscoveryPage() {
       {/* Serat cahaya hero landing: aktif lembut di layar pembuka, otomatis dijeda saat chat berjalan */}
       <div
         aria-hidden
-        className={`pointer-events-none fixed inset-0 -z-10 transition-opacity duration-700 ${
-          isWelcome ? "opacity-55" : "opacity-15"
-        }`}
+        className={`pointer-events-none fixed inset-0 -z-10 transition-opacity duration-700 ${isWelcome ? "opacity-55" : "opacity-15"
+          }`}
       >
         <GhostFibers
           glowColor="#8b5cf6"
@@ -800,17 +795,10 @@ export default function DiscoveryPage() {
               </span>
               <span>ITZ AI</span>
             </Link>
-
-            <span className="hidden h-4 w-px bg-white/[0.12] sm:block" aria-hidden />
-
-            <span className="hidden items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.18em] text-white/65 sm:inline-flex">
-              <span className="size-1.5 rounded-full bg-[#7dd3fc] shadow-[0_0_8px_#7dd3fc]" />
-              Discovery Studio
-            </span>
           </div>
 
           <div className="ml-auto flex items-center gap-2">
-            <span className="hidden rounded-full border border-white/[0.08] bg-white/[0.025] px-3 py-1 font-mono text-[11px] uppercase tracking-[0.12em] tabular-nums text-white/50 md:inline-flex">
+            <span className="hidden text-[11px] tabular-nums text-white/45 md:inline">
               {usedTurns === null ? `${maxTurns} pesan / sesi` : `${usedTurns}/${maxTurns} pesan`}
             </span>
 
@@ -828,11 +816,10 @@ export default function DiscoveryPage() {
               type="button"
               onClick={() => setBriefOpen(true)}
               disabled={!canBrief}
-              className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-all disabled:cursor-not-allowed ${
-                canBrief
-                  ? "bg-[#7dd3fc] text-[#05060a] shadow-[0_6px_22px_-6px_rgba(125,211,252,0.65)] hover:scale-[1.03]"
-                  : "border border-white/[0.1] bg-white/[0.04] text-white/35"
-              } ${FOCUS}`}
+              className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-all disabled:cursor-not-allowed ${canBrief
+                ? "bg-[#7dd3fc] text-[#05060a] shadow-[0_6px_22px_-6px_rgba(125,211,252,0.65)] hover:scale-[1.03]"
+                : "border border-white/[0.1] bg-white/[0.04] text-white/35"
+                } ${FOCUS}`}
             >
               <FileText className="size-3.5" />
               <span>Brief</span>
@@ -846,7 +833,7 @@ export default function DiscoveryPage() {
                 >
                   <span
                     aria-hidden
-                    className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#7dd3fc]/20 font-mono text-[10px] font-semibold text-[#bae6fd]"
+                    className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#7dd3fc]/20 text-[10px] font-semibold text-[#bae6fd]"
                   >
                     {profileInitials}
                   </span>
@@ -883,43 +870,14 @@ export default function DiscoveryPage() {
           {isWelcome ? (
             <section className="my-auto w-full py-8 md:py-12">
               <div className="min-w-0">
-                <p className="inline-flex items-center gap-2.5 rounded-full border border-white/[0.1] bg-white/[0.03] px-3.5 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.2em] text-white/70 backdrop-blur-sm">
-                  <Sparkles className="size-3.5 text-[#7dd3fc]" />
-                  <ShinyText
-                    text="ITZ AI · Pemetaan Sistem & Solusi"
-                    color="#cbd5e1"
-                    shineColor="#ffffff"
-                    speed={3.6}
-                  />
-                </p>
-
-                <h1 className="mt-6 font-heading text-[clamp(2rem,4.4vw,3.5rem)] font-medium leading-[1.03] tracking-[-0.045em] text-white">
-                  <BlurText text="Ceritakan bisnis Anda, kami petakan solusi AI-nya." />
+                <h1 className="font-heading text-[clamp(2rem,4.4vw,3.5rem)] font-medium leading-[1.03] tracking-[-0.045em] text-white">
+                  <BlurText text="Ceritakan bisnis Anda, kami petakan solusinya." />
                 </h1>
 
-                <AnimatedContent className="mt-5" delay={0.14} y={12} duration={0.5}>
-                  <p className="max-w-[58ch] text-[15.5px] leading-[1.7] text-white/60 md:text-[16.5px]">
-                    Kami dengarkan alur kerja, kendala tim, dan kondisi data Anda saat ini—lalu
-                    memilih skema integrasi atau aplikasi AI yang paling relevan dan merangkumnya
-                    otomatis ke dalam <span className="text-white/85">Berkas Kerja</span> &amp;{" "}
-                    <span className="text-white/85">Brief Proyek</span>.
-                  </p>
-                </AnimatedContent>
-
                 <div className="mt-10">
-                  <div className="mb-3.5 flex items-center justify-between">
-                    <span className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-white/40">
-                      Mulai dari skenario umum
-                    </span>
-                    <span className="hidden font-mono text-[10.5px] uppercase tracking-[0.16em] text-white/30 sm:inline">
-                      Klik untuk kirim langsung
-                    </span>
-                  </div>
-
                   <div className="grid gap-3 sm:grid-cols-2">
                     {starterOrder.map((starterIndex, slot) => {
                       const card = STARTER_CARDS[starterIndex];
-                      const num = String(starterIndex + 1).padStart(2, "0");
                       return (
                         <AnimatedContent
                           key={`${slot}:${starterIndex}`}
@@ -942,13 +900,8 @@ export default function DiscoveryPage() {
                               className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r ${card.accent} opacity-0 transition-opacity duration-300 group-hover:opacity-100`}
                             />
                             <div className="flex w-full items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.16em] text-white/40 transition-colors group-hover:text-[#7dd3fc]">
-                                <span className="text-white/25">{num}</span>
-                                <span>·</span>
+                              <span className="text-[10.5px] uppercase tracking-[0.16em] text-white/40 transition-colors group-hover:text-[#7dd3fc]">
                                 <span>{card.tag}</span>
-                              </span>
-                              <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.03] text-white/55 transition-all duration-300 group-hover:rotate-45 group-hover:border-white group-hover:bg-white group-hover:text-[#05060a]">
-                                <ArrowUpRight className="size-3.5" strokeWidth={1.9} />
                               </span>
                             </div>
                             <span className="mt-3 text-[13.5px] leading-[1.55] text-white/75 transition-colors group-hover:text-white">
@@ -990,9 +943,6 @@ export default function DiscoveryPage() {
                     <div className="mb-3 flex items-center gap-2.5">
                       <ITZMark size={24} />
                       <span className="text-[13px] font-medium text-white">ITZ AI</span>
-                      <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-white/45">
-                        Konsultan Sistem
-                      </span>
                     </div>
                     <IconStrip keys={keys} />
                     {text ? (
@@ -1020,9 +970,6 @@ export default function DiscoveryPage() {
                   y={10}
                   duration={0.35}
                 >
-                  <p className="mb-2.5 font-mono text-[10.5px] uppercase tracking-[0.18em] text-white/40">
-                    {loading ? "Menunggu jawaban ITZ AI…" : "Lanjutkan eksplorasi"}
-                  </p>
                   <div className="flex flex-wrap gap-2">
                     {carriedSuggestions.slice(0, 3).map((s) => (
                       <button
@@ -1033,7 +980,6 @@ export default function DiscoveryPage() {
                         className={`group inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/[0.11] bg-[#0a0d16]/85 px-4 py-2 text-left text-[12.5px] leading-[1.4] text-white/75 backdrop-blur-md transition-all hover:border-[#7dd3fc]/45 hover:bg-[#7dd3fc]/[0.08] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 ${FOCUS}`}
                       >
                         <span>{s}</span>
-                        <ArrowUpRight className="size-3.5 shrink-0 text-white/35 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#7dd3fc]" />
                       </button>
                     ))}
                   </div>
@@ -1052,10 +998,7 @@ export default function DiscoveryPage() {
                   />
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
-                      <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-[#7dd3fc]">
-                        Siap Dirangkum
-                      </p>
-                      <p className="mt-1 text-[14px] leading-[1.6] text-white/85">
+                      <p className="text-[14px] leading-[1.6] text-white/85">
                         Konteks bisnis sudah cukup jelas. Rangkum percakapan ini menjadi dokumen
                         brief proyek untuk ditindaklanjuti tim ITZ AI.
                       </p>
@@ -1093,8 +1036,7 @@ export default function DiscoveryPage() {
               className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-[20px] border border-white/[0.1] bg-[#0a0d16]/85 px-4 py-3.5 text-left backdrop-blur-md transition-colors hover:border-white/20 ${FOCUS}`}
             >
               <span className="flex items-center gap-2.5">
-                <span className="size-1.5 rounded-full bg-[#7dd3fc] shadow-[0_0_8px_#7dd3fc]" />
-                <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-white/85">
+                <span className="text-[11px] uppercase tracking-[0.18em] text-white/85">
                   Berkas Kerja
                 </span>
                 {insightLoading && (
@@ -1141,7 +1083,6 @@ export default function DiscoveryPage() {
                   onClick={() => setInsightOpen(true)}
                   className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-white/[0.12] bg-[#0a0d16]/85 px-3.5 text-[12px] font-medium text-white/75 backdrop-blur-md transition-colors hover:border-white/25 hover:text-white ${FOCUS}`}
                 >
-                  <Compass className="size-3.5 text-[#7dd3fc]" />
                   Insight Bisnis
                 </button>
                 {outOfTurns && (
@@ -1179,11 +1120,10 @@ export default function DiscoveryPage() {
                           pickCommand(c.name);
                         }}
                         onMouseEnter={() => setCommandIndex(i)}
-                        className={`flex w-full cursor-pointer items-baseline gap-2.5 rounded-xl px-3 py-2 text-left transition-colors ${
-                          i === commandIndex ? "bg-white/[0.08]" : "hover:bg-white/[0.05]"
-                        } ${FOCUS}`}
+                        className={`flex w-full cursor-pointer items-baseline gap-2.5 rounded-xl px-3 py-2 text-left transition-colors ${i === commandIndex ? "bg-white/[0.08]" : "hover:bg-white/[0.05]"
+                          } ${FOCUS}`}
                       >
-                        <span className="font-mono text-[12.5px] text-[#7dd3fc]">/{c.name}</span>
+                        <span className="text-[12.5px] text-[#7dd3fc]">/{c.name}</span>
                         <span className="truncate text-[12px] text-white/55">{c.purpose}</span>
                       </button>
                     </li>
@@ -1192,12 +1132,12 @@ export default function DiscoveryPage() {
               )}
 
               {activeCommands.length > 0 && (
-                <p className="mb-2 flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-white/45">
+                <p className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px] text-white/45">
                   <span className="uppercase tracking-[0.12em]">Mode aktif:</span>
                   {activeCommands.map((name) => (
                     <span
                       key={name}
-                      className="rounded-full border border-sky-300/30 bg-sky-400/10 px-2.5 py-0.5 font-mono text-[11px] text-[#bae6fd]"
+                      className="rounded-full border border-sky-300/30 bg-sky-400/10 px-2.5 py-0.5 text-[11px] text-[#bae6fd]"
                     >
                       /{name}
                     </span>
@@ -1283,11 +1223,6 @@ export default function DiscoveryPage() {
                   </button>
                 )}
               </div>
-
-              <div className="mt-2 flex items-center justify-between px-2 font-mono text-[10px] uppercase tracking-[0.14em] text-white/30">
-                <span>Enter kirim · Shift+Enter baris baru</span>
-                <span className="hidden sm:inline">Ketik / untuk mode command</span>
-              </div>
             </div>
           </div>
         </main>
@@ -1313,8 +1248,7 @@ export default function DiscoveryPage() {
           />
           <div className="absolute inset-y-0 right-0 flex w-[min(368px,92vw)] flex-col border-l border-white/[0.1] bg-[#070910]/95 backdrop-blur-xl">
             <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3.5">
-              <span className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-white/85">
-                <span className="size-1.5 rounded-full bg-[#7dd3fc] shadow-[0_0_8px_#7dd3fc]" />
+              <span className="inline-flex items-center text-[11px] uppercase tracking-[0.18em] text-white/85">
                 Insight Bisnis
               </span>
               <button

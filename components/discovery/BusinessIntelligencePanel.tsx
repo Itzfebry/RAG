@@ -126,9 +126,8 @@ function EditLine({
           e.currentTarget.blur();
         }
       }}
-      className={`w-full min-w-0 flex-1 rounded-md border-b border-transparent bg-transparent px-1 py-0.5 text-[12.5px] leading-[1.45] text-[var(--chat-text)]/90 outline-none transition-colors placeholder:text-[var(--chat-muted)] hover:border-[var(--chat-line)] focus:border-[var(--chat-accent)]/60 focus:bg-[var(--chat-raised)] ${
-        align === "right" ? "text-right" : "text-left"
-      } ${className}`}
+      className={`w-full min-w-0 flex-1 rounded-md border-b border-transparent bg-transparent px-1 py-0.5 text-[12.5px] leading-[1.45] text-[var(--chat-text)]/90 outline-none transition-colors placeholder:text-[var(--chat-muted)] hover:border-[var(--chat-line)] focus:border-[var(--chat-accent)]/60 focus:bg-[var(--chat-raised)] ${align === "right" ? "text-right" : "text-left"
+        } ${className}`}
     />
   );
 }
@@ -245,22 +244,17 @@ function Section({
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+          className="flex min-w-0 flex-1 items-center gap-2 text-left"
         >
-          <span className="font-mono text-[10px] tabular-nums text-[var(--chat-muted)]">
-            {index}
-          </span>
           <span
-            className={`truncate text-[12.5px] ${
-              empty ? "text-[var(--chat-muted)]" : "text-[var(--chat-text)]"
-            }`}
+            className={`truncate text-[12.5px] ${empty ? "text-[var(--chat-muted)]" : "text-[var(--chat-text)]"
+              }`}
           >
             {title}
           </span>
           <ChevronDown
-            className={`size-3.5 shrink-0 text-[var(--chat-muted)] transition-transform ${
-              open ? "rotate-180" : ""
-            }`}
+            className={`size-3.5 shrink-0 text-[var(--chat-muted)] transition-transform ${open ? "rotate-180" : ""
+              }`}
             aria-hidden
           />
         </button>
@@ -420,9 +414,6 @@ function OpportunityList({
       )}
       {items.map((item, i) => (
         <div key={`${item.value}-${i}`} className="flex items-start gap-2">
-          <span className="mt-[3px] font-mono text-[10px] tabular-nums text-[var(--chat-muted)]">
-            {String(i + 1).padStart(2, "0")}
-          </span>
           <div className="min-w-0 flex-1">
             <EditLine
               value={item.value}
@@ -506,14 +497,11 @@ export default function BusinessIntelligencePanel({
       />
       <div className="px-4 pb-3.5 pt-4">
         <div className="flex items-center gap-2">
-          <h2 className="font-mono text-[11px] uppercase tracking-[0.18em] text-white/80">
+          <h2 className="text-[11px] uppercase tracking-[0.18em] text-white/80">
             Berkas Kerja
           </h2>
           {loading && <Loader2 className="size-3.5 animate-spin text-[#7dd3fc]" aria-hidden />}
-          <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 text-[11px] text-[var(--chat-secondary)]">
-            <span className="size-1.5 rounded-full bg-[#7dd3fc] shadow-[0_0_8px_#7dd3fc]" />
-            {stageLabel}
-          </span>
+          <span className="ml-auto text-[11px] text-[var(--chat-secondary)]">{stageLabel}</span>
         </div>
         <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/[0.07]">
           <div
@@ -526,31 +514,29 @@ export default function BusinessIntelligencePanel({
       {gate && (
         <div className="mx-4 mb-3 rounded-lg border border-[var(--chat-line)] bg-[var(--chat-raised)]/50 px-3 py-2">
           <div className="flex items-center justify-between gap-2 text-[11.5px]">
-            <span className="inline-flex items-center gap-1.5 text-[var(--chat-secondary)]">
-              <span
-                className={`size-1.5 rounded-full ${
-                  gate.ready ? "bg-[var(--chat-ok)]" : "bg-[var(--chat-warn)]"
+            <span
+              className={`inline-flex items-center text-[11.5px] ${gate.ready ? "text-[var(--chat-ok)]" : "text-[var(--chat-warn)]"
                 }`}
-              />
+            >
               {gate.ready ? "Siap asesmen" : "Belum siap asesmen"}
             </span>
-            <span className="font-mono text-[10.5px] tabular-nums text-[var(--chat-muted)]">
+            <span className="text-[10.5px] tabular-nums text-[var(--chat-muted)]">
               {filledSlots}/{slotList.length} slot
             </span>
           </div>
           {!gate.ready && gate.missing.length > 0 && (
             <p className="mt-1 text-[11px] leading-[1.5] text-[var(--chat-muted)]">
-              Belum diisi: {gate.missing.join(" · ")}
+              Belum diisi: {gate.missing.join(", ")}
             </p>
           )}
           {gate.needs_confirmation.length > 0 && (
             <p className="mt-1 text-[11px] leading-[1.5] text-[var(--chat-muted)]">
-              Perlu konfirmasi: {gate.needs_confirmation.join(" · ")}
+              Perlu konfirmasi: {gate.needs_confirmation.join(", ")}
             </p>
           )}
           {!gate.ready && gate.reasons && gate.reasons.length > 0 && (
             <p className="mt-1 text-[11px] leading-[1.5] text-[var(--chat-muted)]">
-              Perlu analisis ulang: {gate.reasons.join(" · ")}
+              Perlu analisis ulang: {gate.reasons.join(", ")}
             </p>
           )}
         </div>
@@ -727,14 +713,14 @@ export default function BusinessIntelligencePanel({
                   </p>
                 )}
                 {(rec.complexity || rec.cost_category || rec.priority) && (
-                  <p className="mt-1 font-mono text-[10.5px] tabular-nums text-[var(--chat-muted)]">
+                  <p className="mt-1 text-[10.5px] tabular-nums text-[var(--chat-muted)]">
                     {[
                       rec.complexity && `kompleksitas ${rec.complexity}`,
                       rec.cost_category && `biaya ${rec.cost_category}`,
                       rec.priority && `prioritas ${rec.priority}`,
                     ]
                       .filter(Boolean)
-                      .join(" · ")}
+                      .join(", ")}
                   </p>
                 )}
               </div>

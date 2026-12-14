@@ -61,20 +61,18 @@ function FaqAccordion({ items }: FaqSectionProps) {
               </span>
             </button>
 
-            <div
-              id={panelId}
-              role="region"
-              aria-labelledby={buttonId}
-              className={`grid transition-[grid-template-rows,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-              }`}
-            >
-              <div className="overflow-hidden">
+            {isOpen && (
+              <div
+                id={panelId}
+                role="region"
+                aria-labelledby={buttonId}
+                className="animate-in fade-in duration-150 motion-reduce:animate-none"
+              >
                 <p className="max-w-[62ch] pb-7 pl-2 pr-4 text-[15px] leading-[1.7] text-white/60 md:pl-4 md:pr-12">
                   {a}
                 </p>
               </div>
-            </div>
+            )}
           </div>
         );
       })}
