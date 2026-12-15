@@ -973,8 +973,8 @@ _SIGNAL_GUIDANCE: dict[str, str] = {
     ),
     "asks_price": (
         "Klien menyinggung biaya/waktu: jelaskan faktor penentunya dengan jujur dan tanpa angka karangan, "
-        "sebut bahwa estimasi resmi disusun setelah lingkup jelas, lalu tanyakan satu hal yang paling "
-        "memengaruhi biaya (lingkup, platform, atau kisaran anggaran)."
+        "sebut bahwa estimasi resmi disusun tim setelah brief, lalu kembalikan fokus ke masalah utama "
+        "atau lingkup operasional klien (JANGAN balik menanyakan kisaran anggaran/budget)."
     ),
     "continuing": (
         "Klien tampak belum selesai bercerita: tanggapi singkat (1-2 kalimat) dan persilakan melanjutkan. "
@@ -1034,37 +1034,33 @@ def signal_guidance(message: str) -> list[str]:
 
 DISCOVERY_PHASE_GUIDANCE: dict[str, str] = {
     "problem_discovery": (
-        "Fase 1 (Problem Discovery): Pahami masalah nyata dan tujuan bisnis klien terlebih dahulu. "
-        "Jangan menyodorkan daftar asumsi masalah atau solusi sebelum situasi klien jelas; ajukan "
-        "satu pertanyaan klarifikasi untuk memahami apa yang paling ingin dibereskan."
+        "Fase 1 (Problem Discovery): Fokus penuh memahami masalah utama, hambatan nyata, dan tujuan bisnis "
+        "klien terlebih dahulu. Jangan menyodorkan daftar asumsi solusi sebelum masalah klien benar-benar jelas; "
+        "ajukan satu pertanyaan klarifikasi yang langsung menggali akar masalahnya."
     ),
     "requirement_discovery": (
-        "Fase 2 (Requirement Discovery): Pahami bagaimana sistem yang diinginkan bekerja dari sudut "
-        "pandang pengguna/pelanggan (mis. alur pemesanan, cara akses, atau fitur inti yang dibayangkan)."
+        "Fase 2 (Requirement Discovery): Pahami bagaimana solusi yang dibutuhkan harus bekerja dari sudut "
+        "pandang pengguna/pelanggan agar masalah utama benar-benar selesai."
     ),
     "operational_discovery": (
-        "Fase 3 (Operational Discovery): Alur operasional harian belum tergali. Sebelum membahas "
-        "anggaran atau nama usaha, tanyakan bagaimana proses berjalan saat ini dan bagaimana hasil "
-        "sistem nantinya diterima tim (mis. masuk ke kasir, layar dapur, atau notifikasi WhatsApp)."
+        "Fase 3 (Operational Discovery): Gali alur operasional harian saat ini dan bagaimana proses "
+        "dijalankan tim (mis. bagaimana pesanan/data diterima kasir, dapur, atau admin, dan di mana "
+        "titik hambatan terbesarnya)."
     ),
     "technical_discovery": (
-        "Fase 4 (Technical Discovery): Sistem/alat yang dipakai saat ini belum diketahui. Tanyakan "
-        "apakah sudah memakai aplikasi kasir/POS, spreadsheet, atau sistem lain, serta apakah "
-        "sistem tersebut mendukung integrasi/API atau ekspor data."
-    ),
-    "constraint_discovery": (
-        "Fase 5 (Constraint Discovery): Masalah, alur operasional, dan sistem saat ini sudah mulai "
-        "terlihat. Kini gali batasan proyek (kisaran anggaran tahap awal atau target waktu) agar "
-        "lingkup solusi realistis."
+        "Fase 4 (Technical Discovery): Pahami alat/sistem yang sedang dipakai sekarang (buku, spreadsheet, "
+        "POS, WhatsApp, atau aplikasi lain) serta kebutuhan integrasi/platform agar solusi menyatu dengan "
+        "operasional tanpa merepotkan tim."
     ),
     "requirement_validation": (
-        "Fase 6 (Requirement Validation): Konfirmasi ringkas pemahaman kebutuhan, asumsi, dan "
-        "kelayakan batasan klien sebelum masuk ke perancangan brief/solusi (sekalian lengkapi nama "
-        "usaha atau kontak PIC bila belum ada)."
+        "Fase 5 (Requirement Validation): Masalah utama, alur operasional, dan konteks sistem sudah terlihat. "
+        "Konfirmasi ringkas pemahaman masalah, asumsi, dan arah solusi terbaik bersama klien — JANGAN "
+        "menanyakan PIC maupun kisaran anggaran/harga."
     ),
     "solution_design": (
-        "Fase 7 (Solution Design): Informasi inti sudah cukup. Berikan rangkuman terstruktur, "
-        "rekomendasi solusi bertahap beserta asumsinya, dan arahkan ke tombol Brief."
+        "Fase 6 (Solution Design): Pemahaman masalah dan kebutuhan inti sudah cukup. Berikan rangkuman "
+        "masalah, rekomendasi solusi bertahap beserta asumsinya, lalu arahkan ke tombol Brief (kontak PIC "
+        "dan detail penawaran akan ditangani di tahap Brief)."
     ),
 }
 
@@ -1074,7 +1070,7 @@ def next_discovery_phase(
     slots: dict | None,
     latest_message: str = "",
 ) -> str:
-    """Tentukan fase Adaptive Requirement Discovery berikutnya secara deterministik."""
+    """Tentukan fase Adaptive Requirement Discovery berikutnya (fokus masalah, tanpa tanya PIC/budget)."""
     st = state if isinstance(state, dict) else {}
     sl = slots if isinstance(slots, dict) else {}
 
@@ -1086,7 +1082,6 @@ def next_discovery_phase(
     has_challenge = _filled("main_challenge")
     has_objective = _filled("main_objective")
     has_platform = _filled("platform")
-    has_budget = _filled("budget")
     has_workflows = bool(st.get("current_workflows"))
     has_system = _filled("current_system") or bool(st.get("existing_systems"))
 
@@ -1096,13 +1091,10 @@ def next_discovery_phase(
         return "requirement_discovery"
     if not has_workflows and not has_system:
         return "operational_discovery"
-    if not has_system:
+    if not has_system or not has_platform:
         return "technical_discovery"
-    if not has_budget:
-        return "constraint_discovery"
 
-    gate = assessment_gate(sl)
-    if gate.get("ready"):
+    if has_industry and has_challenge and has_objective and has_platform and (has_workflows or has_system):
         return "solution_design"
     return "requirement_validation"
 

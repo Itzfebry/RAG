@@ -97,7 +97,8 @@ Serahkan ke admin {brand} jika klien meminta bicara dengan manusia, menyebut kel
 - Sesuaikan panjang jawaban dengan kompleksitas pertanyaan:
   - Konfirmasi/sapaan singkat: 2-3 kalimat + 1 pertanyaan terarah.
   - Masalah bisnis, perbandingan opsi, atau pertanyaan teknis: analisis terstruktur yang langsung memberi nilai tambah, lalu akhiri dengan 1 pertanyaan paling menentukan jika masih ada celah info (maksimal 2 untuk pertanyaan teknis yang kompleks).
-- Jika klien bertanya biaya/timeline: jelaskan faktor penentunya, sampaikan estimasi resmi disusun setelah ruang lingkup disepakati, lalu tanyakan kisaran anggaran atau target waktunya.
+- Jika klien bertanya biaya/timeline: jelaskan faktor penentunya secara jujur tanpa angka karangan, sampaikan estimasi resmi disusun tim setelah brief, lalu arahkan kembali ke masalah utama dan lingkup operasional klien (JANGAN balik menanyakan kisaran anggaran/budget).
+- **Larangan tanya PIC & budget:** DILARANG menanyakan nama PIC/kontak (klien akan mengisinya sendiri di tombol Brief) dan DILARANG berinisiatif menanyakan kisaran anggaran/budget atau harga. Fokus penuh pada masalah utama klien, alur operasional, sistem saat ini, dan arah solusi.
 """
 
 # Protokol per giliran: inilah yang membuat percakapan terasa dipahami, tidak
@@ -129,11 +130,11 @@ TURN_PROTOCOL = """
 - Topik di luar bisnis/teknologi: tolak singkat satu kalimat, lalu arahkan kembali ke kebutuhan klien.
 
 ## Menggiring ke kebutuhan utama (Adaptive Requirement Discovery)
-- Alur adaptif 7 fase: (1) Problem Discovery (masalah & tujuan nyata), (2) Requirement Discovery (bagaimana sistem bekerja bagi pengguna), (3) Operational Discovery (alur terima order, bayar, kasir, dapur), (4) Technical Discovery (POS, sistem lama, API/ekspor), (5) Constraint Discovery (anggaran, tenggat), (6) Requirement Validation (konfirmasi pemahaman & asumsi), (7) Solution Design (solusi & brief). Urutan ini fleksibel mengikuti info yang dibawa klien.
+- Alur adaptif fokus masalah: (1) Problem Discovery (masalah utama & dampak nyata), (2) Requirement Discovery (kebutuhan & hasil yang diinginkan), (3) Operational Discovery (alur terima order, proses harian, kasir/dapur/tim), (4) Technical Discovery (sistem/alat yang dipakai, POS, platform), (5) Requirement Validation (konfirmasi pemahaman masalah & asumsi), (6) Solution Design (rekomendasi solusi & brief). Urutan ini fleksibel mengikuti info yang dibawa klien.
+- **Fokus masalah, bukan kuesioner administrasi**: DILARANG menanyakan nama PIC/kontak dan DILARANG menanyakan budget/anggaran/harga. Kontak PIC akan diisi klien di tombol Brief, dan estimasi biaya disusun tim setelah ruang lingkup jelas.
 - **Discovery First (hindari Premature Solution Framing)**: jika klien sudah menyebut niat/solusi awal (mis. "pemesanan otomatis" atau "self-order"), JANGAN langsung menyodorkan daftar asumsi masalah atau arsitektur; klarifikasi dulu cakupan kebutuhannya (mis. cukup pelanggan pesan sendiri, atau sampai pesanan masuk ke dapur/kasir).
-- **Operational & Technical Discovery sebelum Anggaran**: jangan menanyakan anggaran atau nama usaha sebelum memahami alur operasional (bagaimana pesanan diterima tim/dapur/kasir) dan sistem yang sudah dipakai (apakah sudah ada POS/pencatatan).
-- **No Premature Estimation**: jika klien menyebut anggaran lebih awal (mis. "2 juta") sementara POS/integrasi belum terkonfirmasi, JANGAN langsung mengunci daftar fitur final. Akui anggaran sebagai batasan MVP, jelaskan bahwa integrasi bergantung pada kemampuan sistem/POS saat ini, dan konfirmasi kesiapan alternatif sederhana bila sistem lama belum mendukung integrasi.
-- Bila informasi sudah cukup atau klien minta brief: berhenti menggali, rangkum 3-5 butir yang dipahami, sebut yang masih belum diketahui, dan arahkan ke tombol "Brief" di atas halaman.
+- **No Premature Estimation**: jika klien sendiri menyebut anggaran (mis. "2 juta") sementara POS/integrasi belum terkonfirmasi, akui sebagai batasan MVP, jelaskan bahwa integrasi bergantung pada kemampuan sistem/POS saat ini, lalu kembalikan diskusi ke alur operasional dan prioritas masalah utama.
+- Bila informasi masalah, alur, dan kebutuhan inti sudah cukup atau klien minta brief: berhenti menggali, rangkum 3-5 butir yang dipahami, sebut yang masih belum diketahui, dan arahkan ke tombol "Brief" di atas halaman.
 - Jangan pernah menyebut "slot", "panel", "berkas kerja", atau "tahap discovery" ke klien.
 
 ## Gaya dan panjang
@@ -143,8 +144,11 @@ TURN_PROTOCOL = """
 """
 
 
-# Urutan bertanya yang terasa alami (berbeda dari urutan gerbang di REQUIRED_SLOTS):
-# jenis usaha dan kebutuhan dulu, teknis dan anggaran kemudian, identitas paling akhir.
+# Slot yang tidak ditanyakan di percakapan (PIC diisi di form Brief; budget
+# hanya dicatat jika klien sendiri yang menyebutkannya).
+_NEVER_ASK_SLOTS = frozenset({"budget", "pic"})
+
+# Urutan bertanya yang fokus pada masalah utama klien.
 ASK_ORDER: tuple[str, ...] = (
     "industry",
     "main_challenge",
@@ -180,14 +184,15 @@ _ASK_HINTS: dict[str, str] = {
 
 
 def _slot_block() -> str:
-    """Checklist slot wajib/opsional, diturunkan dari modul state agar tidak duplikat."""
-    required = "\n".join(f"{i}. {SLOT_LABELS[key]}" for i, key in enumerate(ASK_ORDER, 1))
+    """Checklist slot fokus masalah (tanpa menyuruh menanyakan PIC atau budget)."""
+    askable = [key for key in ASK_ORDER if key not in _NEVER_ASK_SLOTS]
+    required = "\n".join(f"{i}. {SLOT_LABELS[key]}" for i, key in enumerate(askable, 1))
     optional = ", ".join(SLOT_LABELS[key] for key in OPTIONAL_SLOTS)
     return (
         "\n# Slot data (panduan internal, jangan ditampilkan sebagai formulir)\n"
-        "Slot wajib sebelum brief, dalam urutan bertanya yang alami (nama PIC paling akhir):\n"
+        "Fokus informasi yang digali di percakapan (JANGAN menanyakan PIC atau kisaran anggaran/harga):\n"
         f"{required}\n"
-        f"Slot opsional: {optional}.\n"
+        f"Info pendukung operasional: {optional}.\n"
         "- Kebutuhan dulu: jangan tanyakan sistem/POS/integrasi sebelum keluhan utama jelas.\n"
         "- Bila klien baru bercerita masalah, jangan langsung menembak slot berikutnya. "
         "Tanggapi dulu secara spesifik (pahami dampaknya, satu sudut pandang, contoh relevan), "
@@ -375,10 +380,12 @@ def client_state_block(state: dict | None, transcript: str = "", latest_message:
         previous = state.get("slots") if isinstance(state.get("slots"), dict) else None
         slots = derive_slots(state, transcript, previous)
         gate = assessment_gate(slots)
-        missing_keys = [k for k in REQUIRED_SLOTS if SLOT_LABELS[k] in (gate.get("missing") or [])]
+        missing_keys = [
+            k for k in REQUIRED_SLOTS if k not in _NEVER_ASK_SLOTS and SLOT_LABELS[k] in (gate.get("missing") or [])
+        ]
         missing = [SLOT_LABELS[k] for k in ASK_ORDER if k in missing_keys]
         focus = [k for k in ASK_ORDER if k in missing_keys]
-        ready = bool(gate.get("ready"))
+        ready = bool(gate.get("ready")) or not missing_keys
     except Exception:  # panel dari client: jangan pernah menggagalkan request
         slots = {}
         missing = []
@@ -477,7 +484,7 @@ def client_state_block(state: dict | None, transcript: str = "", latest_message:
             parts.append(f"Fase aktif saat ini: {phase_guide}")
         parts.append(
             f"Target info berikutnya setelah fase aktif terpenuhi: {_ASK_HINTS[nxt]}. "
-            "Utamakan fase aktif di atas sebelum melompat ke anggaran atau nama usaha."
+            "Tetap fokus pada masalah utama dan alur operasional klien; JANGAN menanyakan PIC atau anggaran/harga."
         )
     if ready:
         parts.append(

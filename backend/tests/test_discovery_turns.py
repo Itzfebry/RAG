@@ -76,15 +76,18 @@ def test_current_message_updates_missing_list_before_panel_catches_up():
     """Panel tertinggal satu giliran: pesan terbaru tetap harus dihitung."""
     state = {"business_profile": {"industry": {"value": "Coffee shop", "status": "confirmed"}}}
     stale = client_state_block(state)
-    assert "Kisaran anggaran" in stale
+    assert "Platform yang diinginkan" in stale
+    # PIC dan kisaran anggaran tidak pernah ditanyakan di percakapan.
+    assert "Kisaran anggaran" not in stale
+    assert "Nama PIC" not in stale
 
     transcript = transcript_for_slots(
-        [{"role": "user", "content": "saya punya coffee shop"}, {"role": "assistant", "content": "Berapa anggaran?"}],
-        "anggaran kami 15 juta",
+        [{"role": "user", "content": "saya punya coffee shop"}, {"role": "assistant", "content": "Lewat apa?"}],
+        "lewat web saja",
     )
-    fresh = client_state_block(state, transcript, "anggaran kami 15 juta")
+    fresh = client_state_block(state, transcript, "lewat web saja")
     missing_line = next(line for line in fresh.splitlines() if line.startswith("Slot wajib yang belum tercatat"))
-    assert "Kisaran anggaran" not in missing_line
+    assert "Platform yang diinginkan" not in missing_line
 
 
 def test_ask_order_is_needs_first_identity_last_and_covers_required_slots():
@@ -106,8 +109,7 @@ def test_focus_names_challenge_before_company_name():
 def test_adaptive_discovery_phases_prioritize_operational_and_technical_before_budget():
     state = {"business_profile": {"industry": {"value": "Coffee shop", "status": "confirmed"}}}
     transcript = (
-        "Klien: saya ingin membuat pemesanan otomatis di coffee shop\n"
-        "Klien: maunya ada sistem self order lewat web"
+        "Klien: saya ingin membuat pemesanan otomatis di coffee shop\nKlien: maunya ada sistem self order lewat web"
     )
     slots = derive_slots(state, transcript)
     assert next_discovery_phase(state, slots) == "operational_discovery"
@@ -116,7 +118,7 @@ def test_adaptive_discovery_phases_prioritize_operational_and_technical_before_b
     assert next_discovery_phase(state, slots) == "technical_discovery"
 
     state["existing_systems"] = [{"value": "Sudah pakai POS", "status": "confirmed"}]
-    assert next_discovery_phase(state, slots) == "constraint_discovery"
+    assert next_discovery_phase(state, slots) in ("requirement_validation", "solution_design")
 
 
 def test_ready_state_tells_model_to_stop_digging_and_offer_brief():
