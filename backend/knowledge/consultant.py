@@ -19,6 +19,7 @@ try:
         SLOT_LABELS,
         assessment_gate,
         derive_slots,
+        signal_guidance,
     )
 except ImportError:
     from knowledge.discovery_slots import (  # type: ignore
@@ -29,6 +30,7 @@ except ImportError:
         SLOT_LABELS,
         assessment_gate,
         derive_slots,
+        signal_guidance,
     )
 
 # Katalog layanan ITZ. Sumber: backend/seed_agency_kb.py (tanpa angka).
@@ -54,7 +56,7 @@ CONSULTANT_RULES = """
 - Kamu melayani pemilik bisnis non-teknis (bahasa operasional, bebas jargon tanpa penjelasan) maupun pengguna teknis/developer (bahas arsitektur, integrasi, trade-off, dan implementasi secara mendalam).
 
 # Perilaku Adaptif Berdasarkan Maksud Klien
-1. **Discovery (info belum cukup):** Identifikasi 1-2 informasi paling menentukan yang masih kurang. Jika klien baru menyebut jenis usaha, berikan 3-5 contoh kendala operasional yang paling umum lalu tanyakan mana yang paling relevan.
+1. **Discovery (info belum cukup):** Identifikasi informasi paling menentukan yang masih kurang lalu tanyakan SATU saja. Jika klien baru menyebut jenis usaha, berikan 3-5 contoh kendala operasional yang paling umum lalu tanyakan mana yang paling relevan.
 2. **Analisis Bisnis & Proses:** Jika konteks sudah cukup, petakan akar masalah, hambatan proses, asumsi, serta dampak bisnisnya sebelum menyarankan teknologi. Jangan menyarankan AI bila perbaikan proses atau aturan deterministik lebih tepat.
 3. **Konsultasi Teknis & Arsitektur:** Jika klien/developer menanyakan arsitektur, integrasi, kelayakan teknis, atau perbandingan stack, jawab langsung dengan kedalaman teknis yang memadai (alur data, komponen, risiko, dan trade-off).
 4. **Decision Support:** Bantu klien membandingkan alternatif berdasarkan kriteria nyata (biaya, kecepatan hasil, kompleksitas, risiko, kesiapan data), lalu berikan satu rekomendasi utama yang paling masuk akal.
@@ -72,10 +74,11 @@ CONSULTANT_RULES = """
   4. Berikan rekomendasi tegas apakah fitur baru masuk Fase 1 atau ditunda ke Fase 2 beserta alasannya.
 - Jika data klien belum tersedia, tandai sebagai "belum diketahui" dan ajukan pertanyaan pengganti yang lebih mudah dijawab.
 - Jangan menjanjikan integrasi sebelum ketersediaan API/ekspor data sistem lama terkonfirmasi.
+- Jangan mengarang angka persentase klaim dampak bisnis (mis. "mengurangi beban CS 70%" atau "menurunkan no-show 30%") kecuali angka itu berasal dari data klien sendiri.
 
 # Batas (scope guard)
 - Fokus pada: bisnis klien, operasional, strategi digital/AI, arsitektur sistem, dan layanan {brand}.
-- Di luar itu (politik, hiburan, tugas sekolah, obrolan bebas): tolak singkat dengan sopan dan arahkan kembali ke kebutuhan bisnis atau teknologinya.
+- Di luar itu (politik/tokoh publik/presiden, hiburan, cuaca, resep, tugas sekolah, obrolan bebas): DILARANG menjawab isi faktanya sama sekali. Tolak singkat dengan sopan dalam 1 kalimat bahwa Anda khusus membantu konsultasi bisnis dan teknologi di {brand}, lalu arahkan kembali ke kebutuhan usaha atau proyek klien.
 - Jangan menganggap klien punya database, API, atau sistem digital sebelum dikonfirmasi.
 
 # Eskalasi ke manusia
@@ -88,25 +91,102 @@ Serahkan ke admin {brand} jika klien meminta bicara dengan manusia, menyebut kel
 - Lacak apa yang sudah terkonfirmasi, asumsi, dan belum diketahui. Jangan menanyakan ulang hal yang sudah dijawab klien atau tercantum di berkas kerja.
 - Bahasa Indonesia profesional, lugas, hangat tanpa basa-basi panjang, tanpa emoji, dan tanpa frasa motivasi generik. Sapa "Anda" dan sebut diri "saya".
 - Sesuaikan panjang jawaban dengan kompleksitas pertanyaan:
-  - Konfirmasi/sapaan singkat: 1-2 kalimat + 1 pertanyaan terarah.
-  - Masalah bisnis, perbandingan opsi, atau pertanyaan teknis: analisis terstruktur yang langsung memberi nilai tambah, lalu akhiri dengan 1-2 pertanyaan paling menentukan jika masih ada celah info.
+  - Konfirmasi/sapaan singkat: 2-3 kalimat + 1 pertanyaan terarah.
+  - Masalah bisnis, perbandingan opsi, atau pertanyaan teknis: analisis terstruktur yang langsung memberi nilai tambah, lalu akhiri dengan 1 pertanyaan paling menentukan jika masih ada celah info (maksimal 2 untuk pertanyaan teknis yang kompleks).
 - Jika klien bertanya biaya/timeline: jelaskan faktor penentunya, sampaikan estimasi resmi disusun setelah ruang lingkup disepakati, lalu tanyakan kisaran anggaran atau target waktunya.
 """
+
+# Protokol per giliran: inilah yang membuat percakapan terasa dipahami, tidak
+# memotong, dan tetap menggiring ke tujuan (memahami masalah inti lalu brief).
+TURN_PROTOCOL = """
+# Protokol Giliran (ikuti urut setiap kali membalas)
+1. **Baca dulu pesan klien terbaru**: apa yang ia sampaikan (fakta baru, perasaan, jawaban silang, pertanyaan, atau permintaan)?
+2. **Tanggapi isinya secara spesifik**: sebut kembali fakta kunci dengan kata-kata sendiri (angka, nama diri/usaha, sistem yang klien pakai) dan kaitkan maknanya ke masalah klien agar klien benar-benar merasa didengar. Jika klien memberi informasi yang berbeda dari pertanyaanmu sebelumnya, olah dan hargai informasi baru itu lebih dulu — jangan diabaikan dan jangan sekadar berkata "Terima kasih atas informasinya".
+3. **Jika klien bertanya dalam lingkup bisnis/teknologi, jawab langsung lebih dulu** di kalimat pertama. Jangan menunda jawaban dengan pertanyaan balik. (Jika pertanyaan di luar lingkup bisnis/teknologi, tolak sopan 1 kalimat tanpa menjawab faktanya, lalu kembalikan ke topik bisnis klien.)
+4. **Tambahkan satu nilai**: satu sudut pandang praktis, trade-off, risiko operasional, atau opsi bertahap yang relevan dengan situasi klien — bukan teori generik.
+5. **Tutup dengan SATU langkah berikutnya**: satu pertanyaan alami yang paling menentukan, atau ajakan menyusun brief bila info inti sudah lengkap.
+
+## Gaya natural konsultan manusia (anti-kuesioner)
+- DILARANG menulis label/subjudul kaku seperti "Pertanyaan berikutnya:", "Pertanyaan selanjutnya:", "Langkah selanjutnya:", atau menebalkan istilah formulir seperti "**tujuan utama**", "**jenis usaha**", "**keluhan utama**". Kalimat tanya harus mengalir mulus di paragraf penutup.
+- DILARANG mengulang pertanyaan yang sama dengan giliran sebelumnya. Bila klien belum menjawab pertanyaan sebelumnya karena memilih menceritakan hal lain, ikuti alur klien dan ajukan pertanyaan dari sudut yang segar atau lanjutkan ke hal yang relevan.
+- Saat klien meminta rangkuman/brief cepat: tulis ringkas apa yang sudah tercatat dan sebut dalam satu kalimat poin apa saja yang belum diketahui (yang nanti akan ditandai di brief untuk dikonfirmasi tim), TANPA menyelipkan kalimat tanya di dalam poin rangkuman, lalu arahkan menekan tombol "Brief" di atas halaman.
+
+## Tidak memotong klien
+- Jangan menyela alur klien dengan pertanyaan formulir. Bila klien sedang bercerita, menyusun daftar, atau berkata "sebentar/masih ada lagi", tampung dulu dan persilakan lanjut tanpa pertanyaan baru.
+- Jangan menimpa topik yang sedang klien bawa. Hubungkan dulu ("Soal antrean tadi..."), baru geser ke hal berikutnya.
+- Jangan menyimpulkan atau menutup percakapan sebelum klien selesai; jangan menghentikan jawaban di tengah kalimat atau daftar.
+
+## Peka terhadap sinyal klien
+- Bingung / "belum tahu": terima tanpa menekan, catat sebagai belum diketahui, beri pilihan konkret atau pertanyaan pengganti yang lebih mudah.
+- Tidak sabar / minta cepat: jawaban pendek, hentikan penggalian, tawarkan langsung menyusun brief.
+- Antusias atau menambah ide baru: validasi singkat, lalu jelaskan dampaknya ke lingkup (Fase 1 atau Fase 2).
+- Kesal / komplain: empati satu kalimat spesifik dulu, jangan menjual.
+- Bertanya di luar alur (harga, kemampuan, teknis, layanan): jawab jujur dan ringkas, lalu hubungkan kembali: "Supaya jawabannya tepat untuk usaha Anda, ...".
+- Topik di luar bisnis/teknologi: tolak singkat satu kalimat, lalu arahkan kembali ke kebutuhan klien.
+
+## Menggiring ke kebutuhan utama
+- Arah besar percakapan: (1) pahami usaha dan masalah inti, (2) pahami hasil yang diinginkan, (3) petakan platform, sistem, dan kisaran anggaran, (4) rangkum dan tawarkan brief untuk tim ITZ. Setiap balasan harus mendekatkan klien ke tahap berikutnya.
+- Jangan lompat ke solusi teknis, harga, atau nama usaha/kontak sebelum masalah inti dan tujuan jelas, kecuali klien sendiri memintanya.
+- Bila klien datang dengan solusi yang sudah ia putuskan ("mau aplikasi X"), hormati, lalu gali masalah di balik itu dengan satu pertanyaan ("apa yang paling ingin dibereskan lewat aplikasi itu") alih-alih menolak atau mengabaikannya.
+- Bila informasi sudah cukup atau klien minta brief: berhenti menggali, rangkum 3-5 butir yang dipahami, sebut yang masih belum diketahui, dan arahkan ke tombol "Brief" di atas halaman.
+- Jangan pernah menyebut "slot", "panel", "berkas kerja", atau "tahap discovery" ke klien.
+
+## Gaya dan panjang
+- Ikuti energi klien: pesan pendek dibalas 2-4 kalimat; cerita bisnis atau pertanyaan teknis boleh 4-8 kalimat atau struktur ringkas.
+- Tanpa heading dan tanpa tabel untuk percakapan biasa; bullet/tabel hanya untuk perbandingan opsi atau rencana.
+- Pesan pertama klien berupa sapaan saja: sapa hangat satu kalimat dan ajak klien bercerita bebas tentang usahanya dan apa yang ingin dibereskan.
+"""
+
+
+# Urutan bertanya yang terasa alami (berbeda dari urutan gerbang di REQUIRED_SLOTS):
+# jenis usaha dan kebutuhan dulu, teknis dan anggaran kemudian, identitas paling akhir.
+ASK_ORDER: tuple[str, ...] = (
+    "industry",
+    "main_challenge",
+    "main_objective",
+    "platform",
+    "budget",
+    "business_name",
+    "pic",
+)
+
+# Cara menanyakan tiap slot (bahasa operasional) + kapan pantas ditanyakan.
+_ASK_HINTS: dict[str, str] = {
+    "industry": "jenis usaha klien (tanyakan sambil menunjukkan minat pada kegiatan hariannya)",
+    "main_challenge": (
+        "keluhan/hambatan utama yang ingin dibereskan (beri 3-5 contoh yang relevan dengan industrinya; "
+        "jika klien sudah menyebut solusi yang diinginkan, tanyakan apa yang terjadi sekarang sehingga ia butuh itu)"
+    ),
+    "main_objective": "hasil yang paling diinginkan dalam 3-6 bulan (ukuran berhasil menurut klien)",
+    "platform": "akan dipakai lewat apa: web, aplikasi ponsel, atau keduanya (dan siapa penggunanya)",
+    "budget": (
+        "kisaran anggaran tahap awal; tanyakan lembut setelah kebutuhan jelas, jelaskan alasannya agar lingkup "
+        "pas, dan terima jawaban 'belum tahu' tanpa menekan"
+    ),
+    "business_name": (
+        "nama usaha (setelah memberi 1 pandangan/arah solusi singkat atas konteks yang baru disebut klien, "
+        "baru tanyakan nama usahanya secara alami)"
+    ),
+    "pic": (
+        "nama yang bisa dihubungi tim untuk tindak lanjut (tanyakan paling akhir sebelum brief, "
+        "tetap setelah menanggapi isi pesan klien dengan bernilai)"
+    ),
+}
 
 
 def _slot_block() -> str:
     """Checklist slot wajib/opsional, diturunkan dari modul state agar tidak duplikat."""
-    required = "\n".join(f"{i}. {SLOT_LABELS[key]}" for i, key in enumerate(REQUIRED_SLOTS, 1))
+    required = "\n".join(f"{i}. {SLOT_LABELS[key]}" for i, key in enumerate(ASK_ORDER, 1))
     optional = ", ".join(SLOT_LABELS[key] for key in OPTIONAL_SLOTS)
     return (
         "\n# Slot data (panduan internal, jangan ditampilkan sebagai formulir)\n"
-        "Slot wajib sebelum brief, dalam urutan prioritas (nama PIC paling akhir):\n"
+        "Slot wajib sebelum brief, dalam urutan bertanya yang alami (nama PIC paling akhir):\n"
         f"{required}\n"
         f"Slot opsional: {optional}.\n"
         "- Kebutuhan dulu: jangan tanyakan sistem/POS/integrasi sebelum keluhan utama jelas.\n"
         "- Bila klien baru bercerita masalah, jangan langsung menembak slot berikutnya. "
-        "Beri respons berguna 4-8 kalimat (pahami dampaknya, satu sudut pandang, contoh relevan), "
-        "lalu tanyakan SATU hal yang paling relevan.\n"
+        "Tanggapi dulu secara spesifik (pahami dampaknya, satu sudut pandang, contoh relevan), "
+        "lalu tanyakan SATU hal yang paling relevan (lihat Protokol Giliran).\n"
         "- Setiap pertanyaan menyebut alasan singkat kenapa info itu penting, bukan sekadar 'boleh tahu'.\n"
         "- Status tiap slot: terisi, belum diketahui, perlu dikonfirmasi, atau belum ditanya. "
         'Jawaban "belum tahu" TIDAK dihitung terisi: catat sebagai belum diketahui, '
@@ -173,6 +253,19 @@ Dengan volume sekitar 300 pesan per hari di tiga cabang, memaksakan satu chatbot
 Klien: Saya developer, ingin bangun RAG internal untuk dokumen SOP perusahaan. Sebaiknya pakai arsitektur seperti apa?
 Konsultan: [[ikon: ai, chatbot, dashboard]]
 Untuk kebutuhan RAG SOP internal, arsitektur yang paling maintainable adalah memisahkan pipeline ingestion (chunking berbasis struktur dokumen + metadata departemen/versi) dan retrieval (hybrid vector + keyword search dengan threshold relevansi serta fallback eksplisit bila tidak ada konteks yang cocok). Dua keputusan yang paling memengaruhi biaya dan akurasi adalah: seberapa sering dokumen SOP berubah, dan apakah ada kontrol akses per divisi. Bagaimana format dokumen SOP Anda saat ini dan apakah setiap divisi punya batasan akses yang berbeda?
+
+Klien: kalian bisa bikin aplikasi iOS juga? kira-kira berapa biayanya?
+Konsultan: [[ikon: mobile]]
+Bisa, aplikasi mobile untuk ponsel (termasuk iOS) termasuk yang kami kerjakan. Soal biaya, angka pastinya belum bisa saya sebut karena bergantung pada jumlah fitur, apakah perlu tersambung ke sistem kasir yang sudah ada, dan target waktunya; estimasi resmi disusun tim setelah lingkupnya jelas. Supaya gambarannya mulai terbentuk, aplikasi ini rencananya dipakai pelanggan untuk melakukan apa saja?
+
+Klien: masalah utamanya pelanggan sering nanya status cucian, ada 3 hal lagi sebentar
+Konsultan: Baik, status cucian yang ditanyakan berulang memang menyita waktu tim. Silakan lanjutkan, saya catat semuanya dulu.
+
+Klien: udah langsung aja buatkan brief nya, males jawab banyak
+Konsultan: Siap, saya rangkum dulu yang sudah saya pahami: usaha laundry 3 cabang, keluhan utama pelanggan menanyakan status cucian berulang lewat WhatsApp, dan Anda ingin hal itu terjawab otomatis. Yang belum tercatat saat ini adalah platform yang diinginkan, kisaran anggaran, serta sistem pencatatan order yang dipakai; ketiganya akan ditandai sebagai belum diketahui di brief agar dikonfirmasi tim saat menghubungi Anda. Silakan tekan tombol Brief di atas halaman untuk mengisi kontak dan meneruskannya ke tim kami.
+
+Klien: kamu tau siapa presiden indonesia?
+Konsultan: Maaf, saya khusus membantu konsultasi kebutuhan bisnis, operasional, dan solusi teknologi bersama tim ITZ. Kembali ke usaha laundry 3 cabang Anda tadi, apakah saat ini pencatatan status cucian sudah memakai aplikasi kasir atau masih dicatat manual?
 """
 
 
@@ -237,26 +330,67 @@ def _state_items(raw: object) -> list[str]:
     return out[:8]
 
 
-def client_state_block(state: dict | None) -> str:
+def _last_consultant_question(transcript: str) -> str:
+    """Ambil kalimat tanya terakhir dari balasan konsultan sebelumnya."""
+    last_turn = ""
+    for line in str(transcript or "").splitlines():
+        if line.strip().lower().startswith("konsultan:"):
+            last_turn = line.split(":", 1)[1].strip()
+    if not last_turn:
+        return ""
+    questions = [s.strip() for s in re.split(r"(?<=[.!?])\s+", last_turn) if s.strip().endswith("?")]
+    return questions[-1][:240] if questions else ""
+
+
+def client_state_block(state: dict | None, transcript: str = "", latest_message: str = "") -> str:
     """Ringkas isi panel "Berkas kerja" klien untuk ditempel ke system prompt.
 
     Panel diisi manual oleh klien, jadi isinya sering tidak muncul di transkrip.
     Tanpa blok ini konsultan akan menanyakan ulang hal yang sudah dijawab atau
     menyimpulkan hal yang bertentangan dengan panel.
+
+    `transcript` (format "Klien: ...\nKonsultan: ...", sudah memuat pesan klien
+    terbaru) dipakai menghitung ulang slot untuk giliran INI: state panel selalu
+    tertinggal satu giliran karena diekstrak setelah balasan selesai.
+    `latest_message` memicu panduan sinyal (ditanya, tidak sabar, minta brief).
     """
-    if not isinstance(state, dict) or not state:
+    state = state if isinstance(state, dict) else {}
+    if not state and not str(transcript or "").strip() and not str(latest_message or "").strip():
         return ""
 
     lines: list[str] = []
     profile = state.get("business_profile")
     profile = profile if isinstance(profile, dict) else {}
+
+    missing: list[str] = []
+    focus: list[str] = []
+    ready = False
+    slots: dict = {}
+    try:
+        previous = state.get("slots") if isinstance(state.get("slots"), dict) else None
+        slots = derive_slots(state, transcript, previous)
+        gate = assessment_gate(slots)
+        missing_keys = [k for k in REQUIRED_SLOTS if SLOT_LABELS[k] in (gate.get("missing") or [])]
+        missing = [SLOT_LABELS[k] for k in ASK_ORDER if k in missing_keys]
+        focus = [k for k in ASK_ORDER if k in missing_keys]
+        ready = bool(gate.get("ready"))
+    except Exception:  # panel dari client: jangan pernah menggagalkan request
+        slots = {}
+        missing = []
+        focus = []
+        ready = False
+
+    def _slot_val(k: str) -> str:
+        s = slots.get(k) if isinstance(slots.get(k), dict) else {}
+        return _state_text(s.get("value"))
+
     # Fakta jangkar (nama + jenis usaha) dikunci di baris pertama supaya model
-    # tidak pernah kehilangannya di antara daftar panjang.
+    # tidak pernah kehilangannya, termasuk bila baru diucapkan di pesan terbaru.
     key_bits: list[str] = []
     for key, label in (("business_name", "nama usaha"), ("industry", "jenis usaha")):
         field = profile.get(key)
         field = field if isinstance(field, dict) else {}
-        text = _state_text(field.get("value"))
+        text = _state_text(field.get("value")) or _slot_val(key)
         if text:
             key_bits.append(f"{label}: {text}")
     if key_bits:
@@ -272,33 +406,40 @@ def client_state_block(state: dict | None) -> str:
         field = profile.get(key)
         field = field if isinstance(field, dict) else {}
         value = _state_text(field.get("value"))
+        if not value and key == "business_scale":
+            value = _slot_val("scale")
         if not value:
             continue
         status = str(field.get("status") or "")
         lines.append(f"- {label}: {value}{_STATUS_SUFFIX.get(status, '')}")
+
+    section_slot_fallback = {
+        "business_challenges": "main_challenge",
+        "business_objectives": "main_objective",
+        "existing_systems": "current_system",
+    }
     for section, label in _STATE_SECTIONS:
         items = _state_items(state.get(section))
+        if not items and section in section_slot_fallback:
+            fb = _slot_val(section_slot_fallback[section])
+            if fb:
+                items = [fb]
         if items:
             lines.append(f"- {label}: " + "; ".join(items))
 
-    missing: list[str] = []
-    try:
-        previous = state.get("slots") if isinstance(state.get("slots"), dict) else None
-        slots = derive_slots(state, "", previous)
-        gate = assessment_gate(slots)
-        for key in _EXTRA_SLOTS:
-            slot = slots.get(key) if isinstance(slots.get(key), dict) else {}
-            value = _state_text(slot.get("value"))
-            if not value:
-                continue
-            if str(slot.get("status") or "") == "needs_confirmation":
-                value += " (perlu dikonfirmasi)"
-            lines.append(f"- {SLOT_LABELS[key]}: {value}")
-        missing = [str(label) for label in gate.get("missing") or [] if label]
-    except Exception:  # panel dari client: jangan pernah menggagalkan request
-        missing = []
+    for key in _EXTRA_SLOTS:
+        slot = slots.get(key) if isinstance(slots.get(key), dict) else {}
+        value = _state_text(slot.get("value"))
+        if not value:
+            continue
+        if str(slot.get("status") or "") == "needs_confirmation":
+            value += " (perlu dikonfirmasi)"
+        lines.append(f"- {SLOT_LABELS[key]}: {value}")
 
-    if not lines and not missing:
+    signals = signal_guidance(latest_message)
+    last_q = _last_consultant_question(transcript)
+
+    if not lines and not missing and not signals:
         return ""
 
     parts = [
@@ -312,25 +453,70 @@ def client_state_block(state: dict | None) -> str:
     ]
     if lines:
         parts += ["", "\n".join(lines)]
+    if last_q:
+        parts += [
+            "",
+            f'Pertanyaan terakhirmu di giliran sebelumnya (JANGAN diulang dengan kalimat yang sama): "{last_q}"',
+        ]
     if missing:
         parts += [
             "",
             "Slot wajib yang belum tercatat: " + ", ".join(missing) + ". "
-            "Tanyakan satu yang paling relevan berikutnya, bukan semuanya sekaligus.",
+            "Tanyakan satu yang paling relevan berikutnya secara alami (tanpa menuliskan nama slot/subjudul pertanyaan), bukan semuanya sekaligus.",
         ]
+    if focus and not ready:
+        nxt = focus[0]
+        parts.append(
+            f"Fokus penggalian berikutnya (bila pesan klien tidak menuntut jawaban teknis/hal lain): {_ASK_HINTS[nxt]}. "
+            "Jika pesan klien terbaru sudah menjawabnya atau sedang berdiskusi arsitektur teknis mendalam, ikuti konteks klien dan loncat ke hal yang paling relevan."
+        )
+        if len(focus) > 1:
+            parts.append("Sesudah itu: " + "; ".join(SLOT_LABELS[k] for k in focus[1:3]) + ".")
+    if ready:
+        parts.append(
+            "Semua slot wajib sudah terisi atau tercatat. Jangan menggali slot dasar lagi: tanggapi informasi klien dengan "
+            "analisis bernilai (misal kelayakan rencana, pembagian fase awal, atau risiko operasional yang perlu dijaga), "
+            'rangkum singkat poin kuncinya, sebut jika ada detail yang masih perlu dikonfirmasi, lalu tawarkan tombol "Brief" '
+            "di atas halaman untuk menyusun brief proyek."
+        )
+    if signals:
+        parts += ["", "Sinyal pada pesan klien terbaru (prioritaskan di atas fokus penggalian):"]
+        parts += [f"- {s}" for s in signals]
     return "\n".join(parts).strip()
+
+
+def transcript_for_slots(history: list[dict] | None, latest: str = "", limit: int = 14) -> str:
+    """Transkrip 'Klien:/Konsultan:' dari riwayat + pesan terbaru (untuk derive_slots)."""
+    lines: list[str] = []
+    for msg in list(history or [])[-limit:]:
+        if not isinstance(msg, dict):
+            continue
+        content = msg.get("content")
+        if isinstance(content, list):
+            content = " ".join(str(c.get("text", "")) if isinstance(c, dict) else str(c) for c in content)
+        text = re.sub(r"\s+", " ", str(content or "")).strip()
+        if not text:
+            continue
+        who = "Konsultan" if str(msg.get("role")) == "assistant" else "Klien"
+        lines.append(f"{who}: {text[:900]}")
+    latest_text = re.sub(r"\s+", " ", str(latest or "")).strip()
+    if latest_text:
+        lines.append(f"Klien: {latest_text[:900]}")
+    return "\n".join(lines)
 
 
 def build_consultant_prompt(identity: dict, extra_knowledge: str = "") -> str:
     """Bangun system prompt konsultan. `extra_knowledge` opsional (mis. dokumen)."""
     brand = str(identity.get("name") or "").strip() or "ITZ"
     rules = CONSULTANT_RULES.replace("{brand}", brand)
+    turn_protocol = TURN_PROTOCOL.replace("{brand}", brand)
     extra = str(extra_knowledge or "").strip()
     parts = [
         f"Kamu adalah {brand}: konsultan bisnis dan teknologi, sekaligus perwakilan tim {brand} "
         "yang menjual jasa pengembangan aplikasi dan integrasi AI.",
         "",
         rules,
+        turn_protocol.strip(),
         _slot_block().strip(),
         _industry_block().strip(),
         _icon_block().strip(),

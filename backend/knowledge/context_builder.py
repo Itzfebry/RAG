@@ -271,6 +271,8 @@ def _build_discovery_prompt(
     command_names: list[str] | None = None,
     user_profile: dict | None = None,
     comm: dict | None = None,
+    transcript: str = "",
+    latest_message: str = "",
 ) -> str:
     """System prompt untuk sesi discovery publik (mode konsultan agensi).
 
@@ -301,7 +303,7 @@ def _build_discovery_prompt(
     profile_block = _build_user_profile_block(user_profile).strip()
     if profile_block:
         prompt = f"{prompt}\n\n{profile_block}"
-    state_block = client_state_block(discovery_state)
+    state_block = client_state_block(discovery_state, transcript, latest_message)
     if state_block:
         prompt = f"{prompt}\n\n{state_block}"
     command_block = build_command_block(command_names or []).strip()
@@ -354,6 +356,10 @@ def build_system_prompt(
             trace_out.update(trace_from_result(result, match_count))
         chunks = _unique_chunks(result)
         relevant_knowledge = "\n\n".join(chunks) if chunks else ""
+        try:
+            from backend.knowledge.consultant import transcript_for_slots
+        except ImportError:
+            from knowledge.consultant import transcript_for_slots  # type: ignore
         return _build_discovery_prompt(
             identity,
             relevant_knowledge,
@@ -361,6 +367,8 @@ def build_system_prompt(
             command_names,
             user_profile=user_profile,
             comm=comm,
+            transcript=transcript_for_slots(session_history, query),
+            latest_message=query,
         )
 
     # Prompt Compression & Caching logic

@@ -496,6 +496,28 @@ def _normalize_discovery_state(raw: Any, previous: Any = None, transcript: str =
     # konfirmasi, bukan sekadar karena jumlah giliran.
     previous_slots = prev.get("slots") if isinstance(prev.get("slots"), dict) else None
     slots = derive_slots(state, transcript, previous_slots)
+
+    # Bila ekstraksi model kosong (mis. rate-limit sementara) namun ucapan klien
+    # memuat fakta jelas, salin ke profil/seksi agar panel UI tidak kosong.
+    if not raw and transcript and not previous_slots:
+        for slot_key, prof_key in (
+            ("business_name", "business_name"),
+            ("industry", "industry"),
+            ("scale", "business_scale"),
+        ):
+            s = slots.get(slot_key) or {}
+            if profile[prof_key]["status"] == "unknown" and s.get("status") == "filled" and s.get("value"):
+                profile[prof_key] = {"value": s["value"], "status": "inferred", "evidence": "ucapan klien"}
+        for slot_key, sec_key in (
+            ("main_challenge", "business_challenges"),
+            ("main_objective", "business_objectives"),
+            ("current_system", "existing_systems"),
+        ):
+            s = slots.get(slot_key) or {}
+            if not state[sec_key] and s.get("status") == "filled" and s.get("value"):
+                state[sec_key] = [{"value": s["value"], "status": "inferred", "evidence": "ucapan klien"}]
+        state["discovery_stage"] = _compute_stage(state)
+
     gate = assessment_gate(slots)
     state["slots"] = slots
     # Kebutuhan baru di tengah jalan membatalkan kesiapan dan memicu analisis
@@ -566,7 +588,7 @@ async def _extract_discovery_state(history: list[dict[str, str]], previous_summa
             "content": f"{body}\n\nKembalikan JSON state discovery.",
         },
     ]
-    text = await agent_orchestrator.complete(messages, temperature=0.1, max_tokens=1600)
+    text = await agent_orchestrator.complete(messages, temperature=0.1, max_tokens=1200)
     return _extract_json(text)
 
 

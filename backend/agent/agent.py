@@ -72,7 +72,7 @@ _DISCOVERY_SUGGESTIONS = [
     "Tim saya kecil, jadi solusinya harus mudah dipakai.",
     "Tolong buatkan brief proyeknya sekarang.",
     "Data saya masih manual, belum ada sistem digital.",
-    "Saya ingin lihat contoh yang mirip bisnis saya.",
+    "Saya belum yakin solusi apa yang cocok, tolong beri saran.",
 ]
 
 _CONTEXT_SUGGESTIONS = (
@@ -227,6 +227,24 @@ def _clean_chunk(text: str) -> str:
 
 
 # --- SSE (Server-Sent Events) helpers ----------------------------------------
+
+
+_RETRY_AFTER_RE = re.compile(r"try again in (\d+(?:\.\d+)?)s", re.IGNORECASE)
+
+
+def _rate_limit_wait(err_text: str, max_wait: float = 15.0) -> float:
+    """Ambil detik tunggu dari pesan 429 provider (0.0 bila bukan rate-limit pendek)."""
+    text = str(err_text or "")
+    if "429" not in text and "rate_limit" not in text.lower():
+        return 0.0
+    m = _RETRY_AFTER_RE.search(text)
+    if not m:
+        return 2.5
+    try:
+        secs = float(m.group(1)) + 0.6
+    except ValueError:
+        return 2.5
+    return secs if 0.0 < secs <= max_wait else 0.0
 
 
 _CLIENT_HEADERS = {"HTTP-Referer": "http://localhost:3000", "X-Title": "ITZ AI"}
@@ -597,56 +615,66 @@ class AgentOrchestrator:
             QuestionTailGuard(max_questions=max_questions_for_intent(query)) if prompt_mode == "discovery" else None
         )
 
-        for current_model in runtime["models_to_try"]:
-            partial = False  # konten sudah terkirim ke client sebelum exception?
-            try:
-                # Handle different client types
-                if self.client_type == "langchain_nvidia":
-                    stream = self._stream_langchain_nvidia(openai_messages, start, ttft_holder)
-                else:
-                    stream = self._stream_openai_compat(
-                        current_model,
-                        openai_messages,
-                        model_config,
-                        provider,
-                        temperature,
-                        reasoning_enabled,
-                        start,
-                        ttft_holder,
-                    )
-                async for event in stream:
-                    # Tahan event [DONE] agar saran bisa diemit sebelum penutup.
-                    if event == "data: [DONE]\n\n":
-                        pending_done = event
-                        continue
-                    try:
-                        _obj = json.loads(event.removeprefix("data: "))
-                    except (ValueError, TypeError):
-                        _obj = None
-                    if isinstance(_obj, dict) and "content" in _obj:
-                        partial = True
-                        text = str(_obj.get("content") or "")
-                        answer_parts.append(text)
-                        if answer_guard is not None:
-                            safe = answer_guard.feed(text)
-                            if not safe:
-                                continue
-                            event = _emit({"content": safe})
-                    yield event
-                success = True
-                break  # Exit loop if stream completed successfully
+        for attempt in range(2):
+            for current_model in runtime["models_to_try"]:
+                partial = False  # konten sudah terkirim ke client sebelum exception?
+                try:
+                    # Handle different client types
+                    if self.client_type == "langchain_nvidia":
+                        stream = self._stream_langchain_nvidia(openai_messages, start, ttft_holder)
+                    else:
+                        stream = self._stream_openai_compat(
+                            current_model,
+                            openai_messages,
+                            model_config,
+                            provider,
+                            temperature,
+                            reasoning_enabled,
+                            start,
+                            ttft_holder,
+                            prompt_mode=prompt_mode,
+                        )
+                    async for event in stream:
+                        # Tahan event [DONE] agar saran bisa diemit sebelum penutup.
+                        if event == "data: [DONE]\n\n":
+                            pending_done = event
+                            continue
+                        try:
+                            _obj = json.loads(event.removeprefix("data: "))
+                        except (ValueError, TypeError):
+                            _obj = None
+                        if isinstance(_obj, dict) and "content" in _obj:
+                            partial = True
+                            text = str(_obj.get("content") or "")
+                            answer_parts.append(text)
+                            if answer_guard is not None:
+                                safe = answer_guard.feed(text)
+                                if not safe:
+                                    continue
+                                event = _emit({"content": safe})
+                        yield event
+                    success = True
+                    break  # Exit loop if stream completed successfully
 
-            except Exception as e:
-                last_error = str(e)
-                logger.warning(f"Model '{current_model}' failed with error: {last_error}. Trying next fallback...")
-                if partial:
-                    # Jawaban parsial sudah sampai client. Menumpuk jawaban model
-                    # fallback di atasnya menghasilkan teks garbage - hentikan
-                    # di sini dan laporkan error (frontend chat merender
-                    # event {"error": ...} sebagai pesan inline).
-                    yield _emit({"error": last_error or f"Model '{current_model}' gagal"})
-                    return
+                except Exception as e:
+                    last_error = str(e)
+                    logger.warning(f"Model '{current_model}' failed with error: {last_error}. Trying next fallback...")
+                    if partial:
+                        # Jawaban parsial sudah sampai client. Menumpuk jawaban model
+                        # fallback di atasnya menghasilkan teks garbage - hentikan
+                        # di sini dan laporkan error (frontend chat merender
+                        # event {"error": ...} sebagai pesan inline).
+                        yield _emit({"error": last_error or f"Model '{current_model}' gagal"})
+                        return
+                    continue
+            if success:
+                break
+            wait_s = _rate_limit_wait(last_error or "") if attempt == 0 else 0.0
+            if wait_s > 0.0:
+                logger.info(f"[agent] semua model terkena rate-limit TPM, menunggu {wait_s:.1f}s lalu coba sekali lagi")
+                await asyncio.sleep(wait_s)
                 continue
+            break
 
         if not success:
             error_str = last_error or "Unknown API error"
@@ -696,43 +724,58 @@ class AgentOrchestrator:
             return ""
         temp = runtime["temperature"] if temperature is None else temperature
 
-        for current_model in runtime["models_to_try"]:
-            # Model reasoning (gpt-oss dkk) membuang token untuk berpikir dulu;
-            # budget kecil bisa habis sebelum konten terisi. Ulangi sekali dengan
-            # budget lebih besar sebelum pindah ke model fallback.
-            budgets = [max_tokens] if max_tokens >= 2048 else [max_tokens, 2048]
-            for budget in budgets:
-                try:
-                    if self.client_type == "langchain_nvidia":
-                        lc_messages = [
-                            (
-                                {"role": "user", "content": f"[System]: {m['content']}"}
-                                if m.get("role") == "system"
-                                else {"role": m.get("role", "user"), "content": m.get("content", "")}
-                            )
-                            for m in messages
-                        ]
-                        resp = await asyncio.to_thread(self.client.invoke, lc_messages)
-                        text = getattr(resp, "content", None) or str(resp)
-                    else:
+        last_err = ""
+        for attempt in range(2):
+            for current_model in runtime["models_to_try"]:
+                # Model reasoning (gpt-oss dkk) membuang token untuk berpikir dulu;
+                # effort rendah mencegah kehabisan budget sekaligus menghemat TPM.
+                budgets = [max_tokens] if max_tokens >= 2048 else [max_tokens, 2048]
+                use_low_effort = "gpt-oss" in current_model.lower() and not runtime.get("reasoning_enabled")
+                for budget in budgets:
+                    try:
+                        if self.client_type == "langchain_nvidia":
+                            lc_messages = [
+                                (
+                                    {"role": "user", "content": f"[System]: {m['content']}"}
+                                    if m.get("role") == "system"
+                                    else {"role": m.get("role", "user"), "content": m.get("content", "")}
+                                )
+                                for m in messages
+                            ]
+                            resp = await asyncio.to_thread(self.client.invoke, lc_messages)
+                            text = getattr(resp, "content", None) or str(resp)
+                        else:
 
-                        def _call(model_id: str = current_model, budget: int = budget) -> Any:
-                            return self.client.chat.completions.create(
-                                model=model_id,
-                                messages=messages,
-                                temperature=temp,
-                                max_tokens=budget,
-                                stream=False,
-                            )
+                            def _call(
+                                model_id: str = current_model,
+                                budget: int = budget,
+                                low_effort: bool = use_low_effort,
+                            ) -> Any:
+                                kw: dict[str, Any] = {
+                                    "model": model_id,
+                                    "messages": messages,
+                                    "temperature": temp,
+                                    "max_tokens": budget,
+                                    "stream": False,
+                                }
+                                if low_effort:
+                                    kw["extra_body"] = {"reasoning_effort": "low"}
+                                return self.client.chat.completions.create(**kw)
 
-                        resp = await asyncio.to_thread(_call)
-                        text = (resp.choices[0].message.content if resp.choices else "") or ""
-                    cleaned = _clean_chunk(str(text)).strip()
-                    if cleaned:
-                        return cleaned
-                except Exception as e:
-                    logger.warning(f"[complete] model '{current_model}' gagal: {e}. Mencoba fallback...")
-                    break
+                            resp = await asyncio.to_thread(_call)
+                            text = (resp.choices[0].message.content if resp.choices else "") or ""
+                        cleaned = _clean_chunk(str(text)).strip()
+                        if cleaned:
+                            return cleaned
+                    except Exception as e:
+                        last_err = str(e)
+                        logger.warning(f"[complete] model '{current_model}' gagal: {e}. Mencoba fallback...")
+                        break
+            wait_s = _rate_limit_wait(last_err) if attempt == 0 else 0.0
+            if wait_s > 0.0:
+                await asyncio.sleep(wait_s)
+                continue
+            break
         return ""
 
     async def _generate_suggestions(self, query: str, answer: str, runtime: dict[str, Any]) -> list[str]:
@@ -882,19 +925,28 @@ class AgentOrchestrator:
         reasoning_enabled: bool,
         start: float,
         ttft_holder: list[int | None],
+        *,
+        prompt_mode: str = "default",
     ) -> AsyncGenerator[str, None]:
         """Stream via OpenAI-compatible client (Groq / OpenRouter)."""
-        # Reasoning dimatikan agar output bersih terstruktur.
-        extra_body_params = {}
+        # Reasoning dimatikan agar output bersih terstruktur; pada gpt-oss set
+        # reasoning_effort='low' agar cepat dan tidak membengkakkan TPM.
+        extra_body_params: dict[str, Any] = {}
         if reasoning_enabled and provider.lower() != "groq":
             extra_body_params["reasoning"] = {"enabled": True}
+        elif not reasoning_enabled and "gpt-oss" in current_model.lower():
+            extra_body_params["reasoning_effort"] = "low"
 
-        # Reasoning models (gpt-oss dkk) bakal token utk berpikir dari budget ini,
-        # jadi 800 kekecilan -> jawaban kepotong di tengah (finish_reason=length).
+        # Default 2560 (2048 di mode discovery) cukup untuk balasan lengkap +
+        # reasoning ringan tanpa memicu TPM rate-limit (Groq tier 8000 TPM).
+        default_budget = 2048 if prompt_mode == "discovery" else 2560
         try:
-            max_tokens = int(model_config.get("max_tokens") or 8192)
+            configured = model_config.get("max_tokens")
+            max_tokens = int(configured) if configured else default_budget
         except (TypeError, ValueError):
-            max_tokens = 8192
+            max_tokens = default_budget
+        if prompt_mode == "discovery" and max_tokens > 2048:
+            max_tokens = 2048
         if max_tokens < 1024:
             max_tokens = 1024
 

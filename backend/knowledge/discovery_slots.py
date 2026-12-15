@@ -35,6 +35,17 @@ OPTIONAL_SLOTS: tuple[str, ...] = (
     "target_date",
     "scale",
 )
+# Urutan bertanya alami untuk konsultan: pahami usaha & masalah dulu, identitas belakangan.
+NATURAL_ASK_ORDER: tuple[str, ...] = (
+    "industry",
+    "main_challenge",
+    "main_objective",
+    "platform",
+    "budget",
+    "business_name",
+    "pic",
+)
+
 SLOT_ORDER: tuple[str, ...] = REQUIRED_SLOTS + OPTIONAL_SLOTS
 
 SLOT_LABELS: dict[str, str] = {
@@ -150,9 +161,9 @@ GLOSSARY: dict[str, str] = {
 # ── Pola teks ────────────────────────────────────────────────────────────
 
 _UNCERTAIN_RE = re.compile(
-    r"\b(?:tidak|gak|nggak|belum)\s+(?:tahu|tentu|yakin|terhitung|dihitung)\b"
+    r"\b(?:tidak|gak|nggak|ga|enggak|belum|kurang)\s+(?:tahu|tau|tentu|yakin|pasti|kepikiran|terhitung|dihitung)\b"
     r"|\bbelum\s+(?:pernah\s+)?(?:menghitung|dihitung|sempat\s+menghitung)\b"
-    r"|\b(?:tidak|belum)\s+ada\s+(?:hitungan|angkanya|angkanya)\b",
+    r"|\b(?:tidak|gak|nggak|ga|belum)\s+ada\s+(?:hitungan|angkanya|gambaran)\b",
     re.IGNORECASE,
 )
 
@@ -161,7 +172,10 @@ _ABSENT_RE = re.compile(
     re.IGNORECASE,
 )
 
-_MONEY_RE = re.compile(r"\brp\b|\bjuta\b|\bribu\b|\bmiliar\b|\bmilyar\b", re.IGNORECASE)
+_MONEY_RE = re.compile(
+    r"\brp\b|\bjuta\b|\bribu\b|\bmiliar\b|\bmilyar\b|\bjt\b|\d\s?(?:jt|rb|k)\b|\brp\s?\d",
+    re.IGNORECASE,
+)
 _DURATION_RE = re.compile(r"\b(minggu|bulan|tahun|hari kerja)\b", re.IGNORECASE)
 _DIGIT_RE = re.compile(r"\d")
 
@@ -213,11 +227,128 @@ SLOT_KEYWORDS: dict[str, tuple[str, ...]] = {
 _PLATFORM_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("web", re.compile(r"\b(web|website|situs|browser)\b", re.IGNORECASE)),
     ("mobile", re.compile(r"\b(mobile|ponsel|hp|android|ios)\b", re.IGNORECASE)),
+    ("chatbot", re.compile(r"\b(chatbot|bot\s+wa|whatsapp\s+bot|otomasi\s+cs)\b", re.IGNORECASE)),
+    ("dashboard", re.compile(r"\b(dashboard|portal\s+internal|panel\s+admin)\b", re.IGNORECASE)),
 )
 
+# Deteksi ringan langsung dari ucapan klien (giliran pertama sebelum panel LLM selesai).
+_SPEECH_INDUSTRIES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bklinik\s+gigi\b", re.IGNORECASE), "Klinik gigi"),
+    (
+        re.compile(r"\b(?:klinik|rumah\s+sakit|puskesmas|apotek|praktek\s+dokter)\b", re.IGNORECASE),
+        "Kesehatan / klinik",
+    ),
+    (re.compile(r"\b(?:coffee\s*shop|kedai\s+kopi|kafe|cafe)\b", re.IGNORECASE), "Coffee shop"),
+    (re.compile(r"\blaundry\b", re.IGNORECASE), "Laundry"),
+    (re.compile(r"\b(?:restoran|resto|rumah\s+makan|kuliner|warung\s+makan|f&b)\b", re.IGNORECASE), "Restoran / F&B"),
+    (re.compile(r"\b(?:toko\s+baju|distro|butik|brand\s+fashion|fashion)\b", re.IGNORECASE), "Fashion / ritel pakaian"),
+    (
+        re.compile(
+            r"\b(?:toko\s+online|online\s+shop|olshop|shopee|tokopedia|tiktok\s+shop|e-?commerce)\b", re.IGNORECASE
+        ),
+        "Toko online / e-commerce",
+    ),
+    (re.compile(r"\b(?:toko|ritel|retail|minimarket|grosir)\b", re.IGNORECASE), "Ritel / toko"),
+    (re.compile(r"\b(?:salon|barbershop|skin\s*care|spa)\b", re.IGNORECASE), "Salon & perawatan"),
+    (re.compile(r"\bbengkel\b", re.IGNORECASE), "Bengkel"),
+    (re.compile(r"\b(?:sekolah|kampus|kursus|bimbel|pesantren|yayasan\s+pendidikan)\b", re.IGNORECASE), "Pendidikan"),
+    (re.compile(r"\b(?:logistik|ekspedisi|kargo|kurir|armada)\b", re.IGNORECASE), "Logistik"),
+    (
+        re.compile(r"\b(?:properti|developer\s+perumahan|kost|kos-kosan|hotel|villa|penginapan)\b", re.IGNORECASE),
+        "Properti / perhotelan",
+    ),
+    (re.compile(r"\b(?:pabrik|manufaktur|konveksi|produksi)\b", re.IGNORECASE), "Manufaktur"),
+    (
+        re.compile(r"\b(?:sop\s+perusahaan|internal\s+perusahaan|divisi|korporat)\b", re.IGNORECASE),
+        "Operasional internal perusahaan",
+    ),
+)
+
+_BIZ_NAME_EXPLICIT_RE = re.compile(
+    r"\b(?i:nama(?:\s+usaha|\s+bisnis|\s+toko|\s+kafe|\s+klinik|\s+brand)?(?:nya)?|bernama)\s*[:\-]?\s*"
+    r"([A-Z][\w&'.-]*(?:\s+[A-Z0-9][\w&'.-]*){0,3})"
+)
+_BIZ_NAME_PREFIX_RE = re.compile(
+    r"\b(?i:klinik(?:\s+gigi|\s+kecantikan|\s+pratama)?|coffee\s+shop|kedai(?:\s+kopi)?|kafe|cafe|"
+    r"restoran|resto|laundry|toko(?:\s+baju|\s+online)?|bengkel|salon|pt\.?|cv\.?)\s+"
+    r"([A-Z][\w&'.-]*(?:\s+[A-Z][\w&'.-]*){0,2})"
+)
+_NOT_A_BIZ_NAME = frozenset(
+    {
+        "saya",
+        "aku",
+        "kami",
+        "kita",
+        "anda",
+        "online",
+        "offline",
+        "indonesia",
+        "jakarta",
+        "bandung",
+        "surabaya",
+        "medan",
+        "semarang",
+        "yogyakarta",
+        "jogja",
+        "bali",
+        "makassar",
+        "shopee",
+        "tokopedia",
+        "whatsapp",
+        "instagram",
+        "tiktok",
+    }
+)
+_BIZ_TRAIL_STOP = frozenset({"di", "yang", "dan", "dengan", "untuk", "saya", "kami", "cabang"})
+
+_SCALE_SPEECH_RE = re.compile(
+    r"\b\d+\s*(?:cabang|outlet|gerai|toko|dokter|karyawan|staf|orang|tim|admin|barista|kasir|gudang|divisi)\b",
+    re.IGNORECASE,
+)
+_CHALLENGE_SPEECH_RE = re.compile(
+    r"\b(?:antre\w*|antri\w*|selisih|bentrok|telat|no-?show|kewalahan|tertukar|komplain|keluhan|"
+    r"masalah\w*|kendala\w*|hambatan\w*|ribet|lambat|sering\s+salah|nanya\b[^.!?\n]{0,35}\bterus|"
+    r"menanyakan\b[^.!?\n]{0,40}\bberulang|masih\s+manual|rekap\s+manual)\b",
+    re.IGNORECASE,
+)
+_OBJECTIVE_SPEECH_RE = re.compile(
+    r"\b(?:supaya|agar|biar|tujuan(?:nya)?|target(?:nya)?|maunya|"
+    r"ingin\s+(?:ada|bikin|buat|bangun|punya|sistem|aplikasi|website|otomasi|chatbot|mengurangi|mempercepat|merapikan)|"
+    r"mau\s+(?:bikin|buat|ada|bangun|pasang|sistem|aplikasi|website|otomasi|chatbot|rag)|"
+    r"butuh\s+(?:sistem|aplikasi|website|otomasi|chatbot|dashboard))\b",
+    re.IGNORECASE,
+)
+_SYSTEM_SPEECH_RE = re.compile(
+    r"\b(?:catat\s+di\s+buku|dicatat\s+di\s+buku|pakai\s+buku|manual\s+di\s+buku|kasir\s+biasa|"
+    r"spreadsheet|excel|google\s+sheet\w*|moka|majoo|qasir|olsera|accurate|jurnal)\b",
+    re.IGNORECASE,
+)
+
+# Kata pemicu tidak peka huruf besar ("Saya Budi" / "nama saya Budi"), tetapi nama
+# tetap wajib berhuruf kapital agar "saya mau" tidak terbaca sebagai nama.
 _PIC_RE = re.compile(
-    r"\b(?:nama saya|saya|pic(?:nya)?|penanggung jawab|kontak)\s*[:\-]?\s*"
+    r"\b(?i:nama saya|nama aku|saya|aku|pic(?:nya)?|penanggung jawab|kontak)\s*[:\-]?\s*"
     r"([A-Z][\w'.-]*(?:\s+[A-Z][\w'.-]*){0,2})"
+)
+_NOT_A_NAME = frozenset(
+    {
+        "whatsapp",
+        "wa",
+        "email",
+        "telegram",
+        "instagram",
+        "web",
+        "website",
+        "android",
+        "ios",
+        "excel",
+        "pos",
+        "ai",
+        "gofood",
+        "grabfood",
+        "shopee",
+        "tokopedia",
+    }
 )
 
 # Kalimat tanya: '?' di akhir kalimat, di luar blok kode.
@@ -355,14 +486,57 @@ def derive_slots(
         slots[key] = filled or keep_previous(key)
 
     # 2) Slot yang dibaca dari ucapan klien (tanpa menebak).
+    if slots["industry"]["status"] != SLOT_FILLED and text:
+        for pattern, label in _SPEECH_INDUSTRIES:
+            if pattern.search(text):
+                slots["industry"] = _slot(label)
+                break
+
+    if slots["business_name"]["status"] != SLOT_FILLED and text:
+        biz_name = ""
+        for regex in (_BIZ_NAME_EXPLICIT_RE, _BIZ_NAME_PREFIX_RE):
+            for m in regex.finditer(text):
+                words = m.group(1).split()
+                while words and words[-1].lower() in _BIZ_TRAIL_STOP:
+                    words.pop()
+                candidate = " ".join(words).strip()
+                if candidate and candidate.split()[0].lower() not in _NOT_A_BIZ_NAME:
+                    biz_name = candidate
+                    break
+            if biz_name:
+                break
+        if biz_name:
+            slots["business_name"] = _slot(biz_name)
+
+    if slots["scale"]["status"] != SLOT_FILLED and text:
+        scale_sent = _sentence_with(text, (_SCALE_SPEECH_RE,), digit=True)
+        if scale_sent:
+            slots["scale"] = _slot(scale_sent)
+
+    if slots["main_challenge"]["status"] != SLOT_FILLED and text:
+        chal_sent = _sentence_with(text, (_CHALLENGE_SPEECH_RE,))
+        if chal_sent:
+            slots["main_challenge"] = _slot(chal_sent)
+
+    if slots["main_objective"]["status"] != SLOT_FILLED and text:
+        obj_sent = _sentence_with(text, (_OBJECTIVE_SPEECH_RE,))
+        if obj_sent:
+            slots["main_objective"] = _slot(obj_sent)
+
     absent = _sentence_with(text, (_ABSENT_RE,))
     if absent and slots["current_system"]["status"] != SLOT_FILLED:
         slots["current_system"] = _slot(f"{absent} (menurut klien tidak ada)", SLOT_FILLED)
+    elif slots["current_system"]["status"] != SLOT_FILLED and text:
+        sys_sent = _sentence_with(text, (_SYSTEM_SPEECH_RE,))
+        if sys_sent:
+            slots["current_system"] = _slot(sys_sent, SLOT_FILLED)
 
     pic = ""
-    match = _PIC_RE.search(text)
-    if match:
-        pic = match.group(1)
+    for match in _PIC_RE.finditer(text):
+        candidate = match.group(1)
+        if candidate.split()[0].lower() not in _NOT_A_NAME:
+            pic = candidate
+            break
     slots["pic"] = _slot(pic) if pic else keep_previous("pic")
 
     platforms = _platforms(text)
@@ -459,7 +633,7 @@ def assessment_gate(slots: dict | None) -> dict:
             return not slot.get("acknowledged_unknown")
         return status == SLOT_NEEDS_CONFIRMATION and not str(slot.get("reason") or "").strip()
 
-    next_slot = next((k for k in REQUIRED_SLOTS if _open(k)), "")
+    next_slot = next((k for k in NATURAL_ASK_ORDER if _open(k)), "")
     return {
         "ready": not missing,
         "missing": missing,
@@ -576,17 +750,45 @@ def join_sentences(text: str) -> str:
     return _TIGHT_JOIN_RE.sub(r"\1 ", str(text or ""))
 
 
-_ESTIMATE_CUE_RE = re.compile(
-    r"\brp\s?[\d.,]+|\b(?:puluhan|ratusan|belasan)\s+(?:juta|ribu|miliar)\b"
-    r"|\d[\d.,]*\s*(?:juta|ribu|miliar|milyar)\b"
-    r"|\d[\d.,]*\s*-\s*\d[\d.,]*\s*(?:juta|minggu|bulan|tahun)\b",
+_ESTIMATE_MONEY_RE = re.compile(
+    r"\brp\.?\s?[\d.,]+|\b(?:puluhan|ratusan|belasan)\s+(?:juta|miliar|milyar)\b"
+    r"|\b\d[\d.,]*(?:\s*-\s*\d[\d.,]*)?\s*(?:juta|miliar|milyar|jt)\b",
     re.IGNORECASE,
 )
-_ASSUMPTION_RE = re.compile(r"\basumsi\b|\bperkiraan awal\b|\bdapat berubah\b", re.IGNORECASE)
+_ESTIMATE_TIMELINE_RE = re.compile(
+    r"\b(?:estimasi|perkiraan|kisaran|pengerjaan|pengembangan|durasi|selesai(?:\s+dalam)?|memakan\s+waktu)"
+    r"[^.!?\n]{0,45}\b\d[\d.,]*\s*-\s*\d[\d.,]*\s*(?:minggu|bulan)\b",
+    re.IGNORECASE,
+)
+_CLIENT_ECHO_BUDGET_RE = re.compile(
+    r"\b(?:anda\s+menyebut(?:kan)?|saya\s+(?:mencatat|catat)|anggaran\s+(?:anda|klien|sekitar|kami)|"
+    r"dengan\s+anggaran|budget\s+(?:anda|sekitar))\b",
+    re.IGNORECASE,
+)
+_ASSUMPTION_RE = re.compile(
+    r"\basumsi\b|\bperkiraan awal\b|\bdapat berubah\b|\bestimasi resmi\b|\bsetelah\s+(?:ruang\s+)?lingkup\b",
+    re.IGNORECASE,
+)
 
 
 def needs_estimate_assumption(text: str) -> bool:
-    return bool(_ESTIMATE_CUE_RE.search(str(text or "")))
+    """True hanya bila konsultan sendiri mengajukan angka estimasi biaya/durasi proyek.
+
+    Mengulang angka anggaran yang baru disebut klien, menyebut jumlah dokumen
+    ("puluhan ribu dokumen"), atau menanyakan target bisnis ("dalam 3-6 bulan")
+    BUKAN estimasi proyek dan tidak boleh ditempeli disclaimer otomatis.
+    """
+    body = str(text or "")
+    if not body.strip():
+        return False
+    for sentence in _sentences(body):
+        if sentence.endswith("?"):
+            continue
+        if _ESTIMATE_TIMELINE_RE.search(sentence):
+            return True
+        if _ESTIMATE_MONEY_RE.search(sentence) and not _CLIENT_ECHO_BUDGET_RE.search(sentence):
+            return True
+    return False
 
 
 def has_assumption(text: str) -> bool:
@@ -690,6 +892,142 @@ def max_questions_for_intent(query: str) -> int:
     if _TECHNICAL_INTENT_RE.search(text) or len(text.split()) > 25:
         return 3
     return 1
+
+
+# ── Sinyal giliran klien ─────────────────────────────────────────────────
+# Dibaca dari pesan klien TERBARU saja (tanpa model). Hasilnya jadi panduan
+# eksplisit di prompt supaya konsultan peka: menjawab dulu bila ditanya, tidak
+# menyela klien yang masih bercerita, memendekkan jawaban bila klien tak sabar.
+
+_SIGNAL_PATTERNS: dict[str, re.Pattern[str]] = {
+    # Klien meminta rangkuman / brief / langsung ke inti.
+    "wants_brief": re.compile(
+        r"\b(?:buat(?:kan)?|susun(?:kan)?|minta|kirim(?:kan)?|siap(?:kan)?)\s+(?:\w+\s+){0,2}"
+        r"(?:brief|proposal|penawaran|rangkuman|ringkasan)\b"
+        r"|\b(?:brief|rangkuman|ringkasan)\s*(?:nya|saja|aja|sekarang)\b"
+        r"|\blangsung\s+(?:aja|saja|ke)\b|\bcukup\s+(?:segitu|itu)\b|\bsimpulkan\b",
+        re.IGNORECASE,
+    ),
+    # Klien belum selesai bicara: jangan disela dengan pertanyaan baru.
+    "continuing": re.compile(
+        r"\b(?:sebentar|bentar|tunggu\s+dulu|masih\s+ada|satu\s+lagi|ada\s+lagi|"
+        r"oh\s+iya|ngomong-ngomong|selain\s+itu)\b|(?:\.\.\.|…|:)\s*$",
+        re.IGNORECASE,
+    ),
+    # Klien tidak yakin / tidak punya jawaban.
+    "unsure": re.compile(
+        r"\b(?:belum|tidak|gak|nggak|ga|kurang)\s+(?:tahu|tau|yakin|paham|mengerti|ngerti|kepikiran|kebayang)\b"
+        r"|\bbingung\b|\bentah\b|\bterserah\b|\bmenurut\s+(?:kamu|anda|kalian)\b|\bsaran(?:nya)?\b",
+        re.IGNORECASE,
+    ),
+    # Klien tidak sabar atau lelah menjawab.
+    "impatient": re.compile(
+        r"\b(?:males|malas|capek|cape|lama\s+banget|banyak\s+banget|ribet|langsung\s+(?:aja|saja)|"
+        r"to\s+the\s+point|singkat\s+(?:aja|saja)|jangan\s+banyak\s+tanya)\b",
+        re.IGNORECASE,
+    ),
+    # Klien menanyakan biaya / waktu.
+    "asks_price": re.compile(
+        r"\b(?:biaya|harga|tarif|estimasi|durasi|timeline)(?:nya)?\b|\bberapa\s+(?:biaya|harga|tarif|lama|duit)\w*|"
+        r"\bkapan\s+selesai\b",
+        re.IGNORECASE,
+    ),
+    # Klien emosional / komplain: empati dulu, jangan menjual.
+    "upset": re.compile(
+        r"\b(?:kecewa|kesal|marah|complain|komplain|tertipu|penipu|mengecewakan|rugi\s+banget|frustasi|frustrasi)\b",
+        re.IGNORECASE,
+    ),
+    # Klien meminta manusia.
+    "wants_human": re.compile(
+        r"\b(?:bicara|ngobrol|hubungi|telepon|telpon|chat)\s+(?:dengan|sama|ke)?\s*(?:admin|manusia|orang|tim|owner|sales|cs)\b"
+        r"|\bsambungkan\b.{0,20}\b(?:admin|tim|owner|manusia)\b",
+        re.IGNORECASE,
+    ),
+    # Pertanyaan/obrolan yang jelas di luar lingkup bisnis & teknologi.
+    "off_topic": re.compile(
+        r"\b(?:presiden|wakil\s+presiden|menteri|gubernur|pilpres|politik|partai|"
+        r"selebriti|artis|gosip|skor\s+bola|sepak\s+bola|resep\s+masak\w*|lirik\s+lagu|"
+        r"zodiak|ramalan|cuaca\s+hari\s+ini|ibukota|ibu\s+kota|tugas\s+sekolah|pr\s+matematika)\b",
+        re.IGNORECASE,
+    ),
+}
+
+_ASKS_QUESTION_RE = re.compile(
+    r"\?|\b(?:apakah|bagaimana|gimana|kenapa|mengapa|bedanya|maksudnya)\b"
+    r"|^\s*(?:apa|siapa|kapan|dimana|di\s+mana|berapa|bisa(?:kah)?|boleh|kalau|kalo)\b",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+_SIGNAL_GUIDANCE: dict[str, str] = {
+    "off_topic": (
+        "Pesan klien berada DI LUAR lingkup bisnis, operasional, dan teknologi: JANGAN menjawab isi "
+        "pertanyaan tersebut (jangan menyebut fakta politik/umum/hiburan). Tolak singkat dengan sopan "
+        "dalam 1 kalimat bahwa Anda fokus membantu konsultasi bisnis dan solusi digital di ITZ, lalu "
+        "arahkan kembali ke konteks usaha klien yang sedang dibahas."
+    ),
+    "asks_question": (
+        "Klien mengajukan pertanyaan: selama masih terkait bisnis, operasional, teknologi, atau layanan ITZ, "
+        "JAWAB LANGSUNG di kalimat pertama sebelum mengajukan satu pertanyaan lanjutan. Jangan membalas "
+        "pertanyaan relevan dengan pertanyaan balik, tetapi jika topiknya di luar bisnis/teknologi tetap "
+        "tolak sopan sesuai aturan batas layanan (scope guard)."
+    ),
+    "asks_price": (
+        "Klien menyinggung biaya/waktu: jelaskan faktor penentunya dengan jujur dan tanpa angka karangan, "
+        "sebut bahwa estimasi resmi disusun setelah lingkup jelas, lalu tanyakan satu hal yang paling "
+        "memengaruhi biaya (lingkup, platform, atau kisaran anggaran)."
+    ),
+    "continuing": (
+        "Klien tampak belum selesai bercerita: tanggapi singkat (1-2 kalimat) dan persilakan melanjutkan. "
+        "JANGAN mengajukan pertanyaan baru dan jangan menyimpulkan dulu."
+    ),
+    "unsure": (
+        "Klien tidak yakin/belum punya jawaban: terima tanpa menekan, catat sebagai belum diketahui, "
+        "lalu beri 2-3 pilihan konkret atau pertanyaan pengganti yang lebih mudah dijawab dari pengalaman "
+        "sehari-harinya. Boleh beri saran/rekomendasi sementara bila diminta pendapat."
+    ),
+    "impatient": (
+        "Klien tampak ingin cepat: jawab singkat (2-3 kalimat), hentikan penggalian panjang, dan tawarkan "
+        "langsung merangkum data yang sudah ada menjadi brief proyek."
+    ),
+    "wants_brief": (
+        "Klien meminta brief/rangkuman: JANGAN menggali lagi. Rangkum maksimal 5 butir yang sudah dipahami, "
+        "sebut singkat apa yang belum diketahui (nanti ditandai di brief), lalu arahkan memakai tombol "
+        "'Brief' di atas halaman untuk menyusun brief proyek yang diteruskan ke tim."
+    ),
+    "upset": (
+        "Klien tampak kecewa/kesal: awali satu kalimat empati yang spesifik, jangan menjual atau membela diri, "
+        "tanyakan inti masalahnya; bila terkait proyek/pembayaran berjalan, tawarkan eskalasi ke admin."
+    ),
+    "wants_human": (
+        "Klien ingin bicara dengan manusia: akui, jelaskan bahwa tim akan menindaklanjuti lewat brief "
+        "(tombol 'Brief' berisi kontak), tanpa menahan atau memaksa klien menjawab pertanyaan lagi."
+    ),
+}
+
+
+def detect_client_signals(message: str) -> list[str]:
+    """Sinyal perilaku klien dari satu pesan (urutan stabil, tanpa duplikat)."""
+    text = str(message or "").strip()
+    if not text:
+        return []
+    found: list[str] = []
+    if _ASKS_QUESTION_RE.search(text):
+        found.append("asks_question")
+    for key, pattern in _SIGNAL_PATTERNS.items():
+        if pattern.search(text):
+            found.append(key)
+    # Topik di luar cakupan mengalahkan sinyal "jawab pertanyaan langsung".
+    if "off_topic" in found:
+        return ["off_topic"]
+    # Pesan yang jelas meminta brief/tak sabar menggantikan sinyal "lanjut cerita".
+    if "wants_brief" in found or "impatient" in found:
+        found = [s for s in found if s != "continuing"]
+    return found
+
+
+def signal_guidance(message: str) -> list[str]:
+    """Kalimat panduan prompt untuk sinyal pada pesan klien terbaru."""
+    return [_SIGNAL_GUIDANCE[s] for s in detect_client_signals(message) if s in _SIGNAL_GUIDANCE]
 
 
 class QuestionTailGuard:

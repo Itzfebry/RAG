@@ -52,11 +52,11 @@ GEMINI_EMBEDDING_MODEL = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-2
 GEMINI_API_KEY = os.getenv("GEMINI_EMBEDDING_API_KEY", "").strip() or os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_API_BASE = os.getenv("GEMINI_API_BASE", "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
 
-# Dimensi vektor - WAJIB sama dengan kolom pgvector di Supabase.
-# Default 768: rekomendasi MRL Google untuk gemini-embedding-2 (MTEB 67.99,
-# mendekati 68.17@1536, storage hemat). Ganti nilai ini HANYA bersamaan dengan
-# migrasi kolom (supabase_migration_768.sql) + reindex penuh.
-EMBEDDING_DIM = int(os.getenv("EMBEDDING_DIM", "768"))
+# Dimensi vektor - WAJIB sama dengan kolom pgvector di Supabase (supabase_migration_1024.sql).
+# Default 1024: selaras skema aktif vector(1024) di Supabase; gemini-embedding-2
+# mendukung output_dimensionality=1024 secara native (MRL). Ganti nilai ini HANYA
+# bersamaan dengan migrasi kolom + reindex penuh.
+EMBEDDING_DIM = int(os.getenv("EMBEDDING_DIM", "1024"))
 # Retrieval floor: chunks below this cosine similarity are dropped.
 # Default dikalibrasi per provider (gemini: 0.649-0.796 lolos, sampah 0.498-0.63).
 MATCH_THRESHOLD = float(os.getenv("MATCH_THRESHOLD", "0.64" if EMBEDDING_PROVIDER == "gemini" else "0.25"))

@@ -986,7 +986,10 @@ export default function DiscoveryPage() {
                 </AnimatedContent>
               )}
 
-              {messages.filter((m) => m.role === "user").length >= 3 && !loading && !outOfTurns && (
+              {(discoveryState?.gate?.ready ||
+                messages.filter((m) => m.role === "user").length >= 5) &&
+                !loading &&
+                !outOfTurns && (
                 <AnimatedContent
                   className="relative overflow-hidden rounded-[24px] border border-sky-300/25 bg-gradient-to-r from-sky-400/[0.1] via-violet-500/[0.07] to-[#0a0d16]/90 p-5 shadow-[0_20px_50px_-24px_rgba(0,0,0,0.9)]"
                   y={12}
@@ -999,8 +1002,9 @@ export default function DiscoveryPage() {
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
                       <p className="text-[14px] leading-[1.6] text-white/85">
-                        Konteks bisnis sudah cukup jelas. Rangkum percakapan ini menjadi dokumen
-                        brief proyek untuk ditindaklanjuti tim ITZ AI.
+                        {discoveryState?.gate?.ready
+                          ? "Informasi inti sudah cukup jelas. Rangkum percakapan ini menjadi dokumen brief proyek untuk ditindaklanjuti tim ITZ AI."
+                          : "Belum semua informasi terkumpul, tetapi Anda sudah bisa membuat brief proyek sekarang. Bagian yang belum diketahui akan ditandai agar tim ITZ AI menanyakannya saat menghubungi Anda."}
                       </p>
                     </div>
                     <button
