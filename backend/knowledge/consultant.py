@@ -12,6 +12,7 @@ import re
 
 try:
     from backend.knowledge.discovery_slots import (
+        DISCOVERY_PHASE_GUIDANCE,
         GLOSSARY,
         INDUSTRY_COMPLAINTS,
         OPTIONAL_SLOTS,
@@ -19,10 +20,12 @@ try:
         SLOT_LABELS,
         assessment_gate,
         derive_slots,
+        next_discovery_phase,
         signal_guidance,
     )
 except ImportError:
     from knowledge.discovery_slots import (  # type: ignore
+        DISCOVERY_PHASE_GUIDANCE,
         GLOSSARY,
         INDUSTRY_COMPLAINTS,
         OPTIONAL_SLOTS,
@@ -30,6 +33,7 @@ except ImportError:
         SLOT_LABELS,
         assessment_gate,
         derive_slots,
+        next_discovery_phase,
         signal_guidance,
     )
 
@@ -124,12 +128,11 @@ TURN_PROTOCOL = """
 - Bertanya di luar alur (harga, kemampuan, teknis, layanan): jawab jujur dan ringkas, lalu hubungkan kembali: "Supaya jawabannya tepat untuk usaha Anda, ...".
 - Topik di luar bisnis/teknologi: tolak singkat satu kalimat, lalu arahkan kembali ke kebutuhan klien.
 
-## Menggiring ke kebutuhan utama
-- Arah besar percakapan: (1) pahami usaha dan masalah inti, (2) pahami hasil yang diinginkan, (3) petakan platform, sistem, dan kisaran anggaran, (4) rangkum dan tawarkan brief untuk tim ITZ. Setiap balasan harus mendekatkan klien ke tahap berikutnya.
-- Jangan lompat ke solusi teknis, harga, atau nama usaha/kontak sebelum masalah inti dan alur operasionalnya jelas, kecuali klien sendiri memintanya.
-- **Dalami sebelum melompat**: bila klien menjawab singkat tentang solusi atau fitur ("ingin self-order", "web"), jangan langsung melompat menanyakan anggaran atau nama usaha. Pahami dulu alur operasionalnya (mis. pesanan masuk ke kasir/dapur lewat apa, bayarnya di kasir atau online) agar rekomendasimu tepat sasaran.
-- **Tanggapi realitas anggaran**: bila klien menyebut angka anggaran (terutama bila sangat terbatas seperti 1-3 juta), WAJIB beri penilaian jujur tentang apa yang realistis dan tidak realistis pada anggaran itu (mis. custom full-stack tidak cukup, opsi paling masuk akal adalah web menu QR ringan yang meneruskan pesanan ke WhatsApp kasir), bukan sekadar berkata "Terima kasih" lalu pindah menanyakan nama usaha.
-- Bila klien datang dengan solusi yang sudah ia putuskan ("mau aplikasi X"), hormati, lalu gali masalah dan alur di balik itu dengan satu pertanyaan alih-alih menolak atau langsung melompat ke kuesioner.
+## Menggiring ke kebutuhan utama (Adaptive Requirement Discovery)
+- Alur adaptif 7 fase: (1) Problem Discovery (masalah & tujuan nyata), (2) Requirement Discovery (bagaimana sistem bekerja bagi pengguna), (3) Operational Discovery (alur terima order, bayar, kasir, dapur), (4) Technical Discovery (POS, sistem lama, API/ekspor), (5) Constraint Discovery (anggaran, tenggat), (6) Requirement Validation (konfirmasi pemahaman & asumsi), (7) Solution Design (solusi & brief). Urutan ini fleksibel mengikuti info yang dibawa klien.
+- **Discovery First (hindari Premature Solution Framing)**: jika klien sudah menyebut niat/solusi awal (mis. "pemesanan otomatis" atau "self-order"), JANGAN langsung menyodorkan daftar asumsi masalah atau arsitektur; klarifikasi dulu cakupan kebutuhannya (mis. cukup pelanggan pesan sendiri, atau sampai pesanan masuk ke dapur/kasir).
+- **Operational & Technical Discovery sebelum Anggaran**: jangan menanyakan anggaran atau nama usaha sebelum memahami alur operasional (bagaimana pesanan diterima tim/dapur/kasir) dan sistem yang sudah dipakai (apakah sudah ada POS/pencatatan).
+- **No Premature Estimation**: jika klien menyebut anggaran lebih awal (mis. "2 juta") sementara POS/integrasi belum terkonfirmasi, JANGAN langsung mengunci daftar fitur final. Akui anggaran sebagai batasan MVP, jelaskan bahwa integrasi bergantung pada kemampuan sistem/POS saat ini, dan konfirmasi kesiapan alternatif sederhana bila sistem lama belum mendukung integrasi.
 - Bila informasi sudah cukup atau klien minta brief: berhenti menggali, rangkum 3-5 butir yang dipahami, sebut yang masih belum diketahui, dan arahkan ke tombol "Brief" di atas halaman.
 - Jangan pernah menyebut "slot", "panel", "berkas kerja", atau "tahap discovery" ke klien.
 
@@ -467,13 +470,15 @@ def client_state_block(state: dict | None, transcript: str = "", latest_message:
             "Tanyakan satu yang paling relevan berikutnya secara alami (tanpa menuliskan nama slot/subjudul pertanyaan), bukan semuanya sekaligus.",
         ]
     if focus and not ready:
+        phase = next_discovery_phase(state, slots, latest_message)
+        phase_guide = DISCOVERY_PHASE_GUIDANCE.get(phase, "")
         nxt = focus[0]
+        if phase_guide:
+            parts.append(f"Fase aktif saat ini: {phase_guide}")
         parts.append(
-            f"Fokus penggalian berikutnya (HANYA jika pesan klien terbaru sudah tuntas ditanggapi dan tidak perlu pendalaman alur/kelayakan): {_ASK_HINTS[nxt]}. "
-            "Jika klien baru menyebut fitur/solusi atau angka anggaran, tanggapi substansi dan kelayakannya lebih dulu sebelum berpindah ke fokus ini."
+            f"Target info berikutnya setelah fase aktif terpenuhi: {_ASK_HINTS[nxt]}. "
+            "Utamakan fase aktif di atas sebelum melompat ke anggaran atau nama usaha."
         )
-        if len(focus) > 1:
-            parts.append("Sesudah itu: " + "; ".join(SLOT_LABELS[k] for k in focus[1:3]) + ".")
     if ready:
         parts.append(
             "Semua slot wajib sudah terisi atau tercatat. Jangan menggali slot dasar lagi: tanggapi informasi klien dengan "

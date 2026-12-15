@@ -1030,6 +1030,83 @@ def signal_guidance(message: str) -> list[str]:
     return [_SIGNAL_GUIDANCE[s] for s in detect_client_signals(message) if s in _SIGNAL_GUIDANCE]
 
 
+# ── Adaptive Requirement Discovery (7 fase) ────────────────────────────────
+
+DISCOVERY_PHASE_GUIDANCE: dict[str, str] = {
+    "problem_discovery": (
+        "Fase 1 (Problem Discovery): Pahami masalah nyata dan tujuan bisnis klien terlebih dahulu. "
+        "Jangan menyodorkan daftar asumsi masalah atau solusi sebelum situasi klien jelas; ajukan "
+        "satu pertanyaan klarifikasi untuk memahami apa yang paling ingin dibereskan."
+    ),
+    "requirement_discovery": (
+        "Fase 2 (Requirement Discovery): Pahami bagaimana sistem yang diinginkan bekerja dari sudut "
+        "pandang pengguna/pelanggan (mis. alur pemesanan, cara akses, atau fitur inti yang dibayangkan)."
+    ),
+    "operational_discovery": (
+        "Fase 3 (Operational Discovery): Alur operasional harian belum tergali. Sebelum membahas "
+        "anggaran atau nama usaha, tanyakan bagaimana proses berjalan saat ini dan bagaimana hasil "
+        "sistem nantinya diterima tim (mis. masuk ke kasir, layar dapur, atau notifikasi WhatsApp)."
+    ),
+    "technical_discovery": (
+        "Fase 4 (Technical Discovery): Sistem/alat yang dipakai saat ini belum diketahui. Tanyakan "
+        "apakah sudah memakai aplikasi kasir/POS, spreadsheet, atau sistem lain, serta apakah "
+        "sistem tersebut mendukung integrasi/API atau ekspor data."
+    ),
+    "constraint_discovery": (
+        "Fase 5 (Constraint Discovery): Masalah, alur operasional, dan sistem saat ini sudah mulai "
+        "terlihat. Kini gali batasan proyek (kisaran anggaran tahap awal atau target waktu) agar "
+        "lingkup solusi realistis."
+    ),
+    "requirement_validation": (
+        "Fase 6 (Requirement Validation): Konfirmasi ringkas pemahaman kebutuhan, asumsi, dan "
+        "kelayakan batasan klien sebelum masuk ke perancangan brief/solusi (sekalian lengkapi nama "
+        "usaha atau kontak PIC bila belum ada)."
+    ),
+    "solution_design": (
+        "Fase 7 (Solution Design): Informasi inti sudah cukup. Berikan rangkuman terstruktur, "
+        "rekomendasi solusi bertahap beserta asumsinya, dan arahkan ke tombol Brief."
+    ),
+}
+
+
+def next_discovery_phase(
+    state: dict | None,
+    slots: dict | None,
+    latest_message: str = "",
+) -> str:
+    """Tentukan fase Adaptive Requirement Discovery berikutnya secara deterministik."""
+    st = state if isinstance(state, dict) else {}
+    sl = slots if isinstance(slots, dict) else {}
+
+    def _filled(key: str) -> bool:
+        s = sl.get(key) if isinstance(sl.get(key), dict) else {}
+        return str(s.get("status") or "") == SLOT_FILLED or bool(s.get("acknowledged_unknown"))
+
+    has_industry = _filled("industry")
+    has_challenge = _filled("main_challenge")
+    has_objective = _filled("main_objective")
+    has_platform = _filled("platform")
+    has_budget = _filled("budget")
+    has_workflows = bool(st.get("current_workflows"))
+    has_system = _filled("current_system") or bool(st.get("existing_systems"))
+
+    if not has_industry or (not has_challenge and not has_objective):
+        return "problem_discovery"
+    if not has_platform and not has_objective:
+        return "requirement_discovery"
+    if not has_workflows and not has_system:
+        return "operational_discovery"
+    if not has_system:
+        return "technical_discovery"
+    if not has_budget:
+        return "constraint_discovery"
+
+    gate = assessment_gate(sl)
+    if gate.get("ready"):
+        return "solution_design"
+    return "requirement_validation"
+
+
 class QuestionTailGuard:
     """Penjaga giliran untuk jalur streaming (order-preserving).
 

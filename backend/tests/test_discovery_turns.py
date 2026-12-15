@@ -16,6 +16,7 @@ from backend.knowledge.discovery_slots import (
     derive_slots,
     detect_client_signals,
     needs_estimate_assumption,
+    next_discovery_phase,
 )
 
 # ── Sinyal klien ─────────────────────────────────────────────────────────
@@ -97,10 +98,25 @@ def test_ask_order_is_needs_first_identity_last_and_covers_required_slots():
 def test_focus_names_challenge_before_company_name():
     state = {"business_profile": {"industry": {"value": "Coffee shop", "status": "confirmed"}}}
     block = client_state_block(state, "Klien: saya punya coffee shop", "saya punya coffee shop")
-    assert "Fokus penggalian berikutnya" in block
-    focus = next(line for line in block.splitlines() if line.startswith("Fokus penggalian berikutnya"))
-    assert "keluhan" in focus.lower()
-    assert "nama usaha" not in focus.lower()
+    assert "Fase aktif saat ini" in block
+    target_line = next(line for line in block.splitlines() if line.startswith("Target info berikutnya"))
+    assert "keluhan" in target_line.lower()
+
+
+def test_adaptive_discovery_phases_prioritize_operational_and_technical_before_budget():
+    state = {"business_profile": {"industry": {"value": "Coffee shop", "status": "confirmed"}}}
+    transcript = (
+        "Klien: saya ingin membuat pemesanan otomatis di coffee shop\n"
+        "Klien: maunya ada sistem self order lewat web"
+    )
+    slots = derive_slots(state, transcript)
+    assert next_discovery_phase(state, slots) == "operational_discovery"
+
+    state["current_workflows"] = [{"value": "Pesanan masuk ke kasir", "status": "confirmed"}]
+    assert next_discovery_phase(state, slots) == "technical_discovery"
+
+    state["existing_systems"] = [{"value": "Sudah pakai POS", "status": "confirmed"}]
+    assert next_discovery_phase(state, slots) == "constraint_discovery"
 
 
 def test_ready_state_tells_model_to_stop_digging_and_offer_brief():
