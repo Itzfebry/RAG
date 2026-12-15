@@ -212,16 +212,14 @@ def test_brief_marks_unknown_and_does_not_invent_data():
 
 def test_v2_slots_put_needs_before_technical_and_pic_last():
     assert REQUIRED_SLOTS == (
-        "business_name",
         "industry",
         "main_challenge",
         "main_objective",
+        "current_system",
         "platform",
-        "budget",
-        "pic",
     )
-    # Data teknis & volume tidak boleh memblokir asesmen.
-    for key in ("current_system", "volume_per_day", "wait_time", "target_date", "scale"):
+    # PIC, budget, dan detail tambahan bersifat opsional (tidak memblokir brief).
+    for key in ("business_name", "budget", "pic", "volume_per_day", "wait_time", "target_date", "scale"):
         assert key in OPTIONAL_SLOTS
         assert key not in REQUIRED_SLOTS
 
@@ -229,7 +227,7 @@ def test_v2_slots_put_needs_before_technical_and_pic_last():
 def test_industry_complaints_match_v2_examples():
     coffee = complaints_for("saya punya coffee shop")
     assert 3 <= len(coffee) <= 5
-    assert any("antri" in item.lower() for item in coffee)
+    assert any("antre" in item.lower() or "antri" in item.lower() for item in coffee)
 
     assert complaints_for("laundry kiloan")
     assert complaints_for("restoran keluarga")
@@ -257,11 +255,11 @@ def test_gate_ignores_optional_slots_and_requires_pic():
     assert gate["ready"] is True
     assert gate["missing"] == []
 
-    # PIC belum ada: gerbang tetap tertutup walau data lain lengkap.
-    del slots["pic"]
+    # Platform belum ada: gerbang tertutup sampai info inti lengkap.
+    del slots["platform"]
     gate = assessment_gate(slots)
     assert gate["ready"] is False
-    assert "Nama PIC" in gate["missing"]
+    assert "Platform yang diinginkan" in gate["missing"]
 
 
 def test_brief_drops_invented_estimate_but_keeps_client_numbers():
@@ -282,19 +280,18 @@ def test_consultant_prompt_contains_v2_guardrails_and_few_shots():
 
     prompt = build_consultant_prompt({"name": "ITZ"})
     for phrase in (
-        "Kebutuhan dulu:",
-        "3-5 contoh kendala",
-        "Perilaku Adaptif",
-        "Eskalasi ke manusia",
+        "Discovery First",
+        "Alur Adaptif",
+        "DILARANG tanya PIC & budget",
+        "Scope Guard",
         "Keamanan data",
-        "Contoh keluhan per industri",
-        "Klien: saya punya coffee shop",
         "[[ikon:",
-        "Label konteks",
         "inventory",
+        "Layanan resmi ITZ",
     ):
         assert phrase.lower() in prompt.lower(), phrase
     assert "{brand}" not in prompt
+    assert len(prompt.split()) < 1100
 
 
 def test_max_questions_for_intent_is_adaptive():

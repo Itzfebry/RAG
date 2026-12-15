@@ -348,9 +348,13 @@ def build_system_prompt(
         # tetap di-retrieve bila ada yang relevan (harga, studi kasus, SOP) supaya
         # jawaban tidak hanya bersandar pada katalog.
         rag_cfg = DatabaseService.get_app_settings()
-        match_count = int(rag_cfg.get("rag_match_count_short", 6))
+        match_count = int(rag_cfg.get("rag_match_count_short", 4))
         if len(query.split()) > 15:
-            match_count = int(rag_cfg.get("rag_match_count_long", 8))
+            match_count = int(rag_cfg.get("rag_match_count_long", 5))
+        # Mode discovery sudah membawa katalog inti; batasi top-4 chunk KB paling
+        # relevan agar konteks tetap tajam dan hemat token (kecuali mode banding).
+        if threshold_override is None:
+            match_count = min(match_count, 4)
         result = _retrieve_with_timeout(query, session_history, match_count, threshold_override, knowledge_scope)
         if trace_out is not None:
             trace_out.update(trace_from_result(result, match_count))

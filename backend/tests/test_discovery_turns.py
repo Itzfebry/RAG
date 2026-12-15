@@ -86,24 +86,24 @@ def test_current_message_updates_missing_list_before_panel_catches_up():
         "lewat web saja",
     )
     fresh = client_state_block(state, transcript, "lewat web saja")
-    missing_line = next(line for line in fresh.splitlines() if line.startswith("Slot wajib yang belum tercatat"))
+    missing_line = next(line for line in fresh.splitlines() if line.startswith("Info inti yang belum tergali"))
     assert "Platform yang diinginkan" not in missing_line
 
 
 def test_ask_order_is_needs_first_identity_last_and_covers_required_slots():
     assert set(ASK_ORDER) == set(REQUIRED_SLOTS)
     assert ASK_ORDER[0] == "industry"
-    assert ASK_ORDER[-1] == "pic"
-    assert ASK_ORDER.index("main_challenge") < ASK_ORDER.index("platform") < ASK_ORDER.index("budget")
-    assert ASK_ORDER.index("business_name") > ASK_ORDER.index("budget")
+    assert ASK_ORDER.index("main_challenge") < ASK_ORDER.index("current_system") < ASK_ORDER.index("platform")
+    assert "budget" not in ASK_ORDER
+    assert "pic" not in ASK_ORDER
 
 
 def test_focus_names_challenge_before_company_name():
     state = {"business_profile": {"industry": {"value": "Coffee shop", "status": "confirmed"}}}
     block = client_state_block(state, "Klien: saya punya coffee shop", "saya punya coffee shop")
-    assert "Fase aktif saat ini" in block
-    target_line = next(line for line in block.splitlines() if line.startswith("Target info berikutnya"))
-    assert "keluhan" in target_line.lower()
+    assert "Arah giliran ini:" in block
+    assert "Referensi keluhan umum industri ini" in block
+    assert "Nama usaha" not in block
 
 
 def test_adaptive_discovery_phases_prioritize_operational_and_technical_before_budget():
@@ -129,11 +129,12 @@ def test_ready_state_tells_model_to_stop_digging_and_offer_brief():
         },
         "business_challenges": [{"value": "Antrean panjang", "status": "confirmed"}],
         "business_objectives": [{"value": "Pesan dari meja", "status": "confirmed"}],
+        "existing_systems": [{"value": "Kasir manual di buku", "status": "confirmed"}],
     }
-    transcript = "Klien: saya Budi, aplikasi mobile ya\nKonsultan: anggarannya?\nKlien: budget kami 15 juta"
-    block = client_state_block(slots_state, transcript, "budget kami 15 juta")
-    assert "Jangan menggali" in block
-    assert "Fokus penggalian berikutnya" not in block
+    transcript = "Klien: aplikasi mobile ya"
+    block = client_state_block(slots_state, transcript, "aplikasi mobile ya")
+    assert "JANGAN menggali lagi" in block
+    assert "Arah giliran ini:" not in block
 
 
 def test_long_first_message_fills_all_required_slots_immediately():
@@ -175,7 +176,6 @@ def test_colloquial_belum_tau_marks_budget_acknowledged_so_it_is_not_reasked():
     assert slots["platform"]["value"] == "mobile"
     assert slots["budget"]["acknowledged_unknown"] is True
     assert "Kisaran anggaran" not in gate["missing"]
-    assert "Kisaran anggaran" in gate["needs_confirmation"]
 
 
 def test_last_consultant_question_is_tracked_to_prevent_verbatim_repeat():
@@ -185,13 +185,13 @@ def test_last_consultant_question_is_tracked_to_prevent_verbatim_repeat():
         "Klien: sekitar 150 orang sehari"
     )
     block = client_state_block({}, transcript, "sekitar 150 orang sehari")
-    assert "Pertanyaan terakhirmu di giliran sebelumnya" in block
+    assert "Pertanyaan terakhirmu" in block
     assert "Masalah apa yang paling sering mengganggu operasional Anda?" in block
 
 
 def test_signal_guidance_is_injected_with_priority():
     block = client_state_block({}, "Klien: langsung aja buatkan brief", "langsung aja buatkan brief")
-    assert "Sinyal pada pesan klien terbaru" in block
+    assert "Sinyal pesan terbaru" in block
     assert "Brief" in block
 
 
@@ -200,19 +200,18 @@ def test_empty_everything_adds_nothing():
     assert client_state_block(None, "", "") == ""
 
 
-# ── Prompt: protokol giliran ada dan tidak saling bertentangan ──────────
+# ── Prompt: ramping, bersih, tanpa tumpang tindih ────────────────────────
 
 
 def test_prompt_contains_turn_protocol_and_has_no_conflicting_length_rules():
     prompt = build_consultant_prompt({"name": "ITZ"})
     for phrase in (
-        "Protokol Giliran",
+        "Protokol Setiap Giliran",
         "Tidak memotong klien",
-        "Peka terhadap sinyal klien",
-        "Menggiring ke kebutuhan utama",
-        "jawab langsung lebih dulu",
+        "Discovery First",
+        "DILARANG tanya PIC & budget",
+        "jawab langsung di kalimat pertama",
     ):
         assert phrase in prompt, phrase
-    # Aturan lama yang bentrok (4-8 kalimat wajib vs 1-2 kalimat) sudah dihapus.
-    assert "Beri respons berguna 4-8 kalimat" not in prompt
+    assert len(prompt.split()) < 1100
     assert "{brand}" not in prompt

@@ -272,9 +272,9 @@ def test_discovery_prompt_is_consultant_core():
     prompt = _build_discovery_prompt({"name": "ITZ"}, "")
     for phrase in (
         "konsultan bisnis dan arsitek teknologi senior",
-        "Perilaku Adaptif",
-        "scope guard",
-        "Jangan pernah mengarang durasi",
+        "Alur Adaptif",
+        "Scope Guard",
+        "Jangan mengarang angka harga",
         "Layanan resmi ITZ",
     ):
         assert phrase in prompt, phrase
@@ -296,9 +296,9 @@ def test_continuity_rules_prevent_repeated_questions():
 
     prompt = _build_discovery_prompt({"name": "ITZ"}, "")
     for phrase in (
-        "Jangan menanyakan ulang hal yang sudah dijawab",
-        "Lacak apa yang sudah terkonfirmasi",
-        "Decision Support",
+        "dilarang menanyakan ulang hal yang sudah dijawab",
+        "Protokol Setiap Giliran",
+        "Discovery First",
     ):
         assert phrase in prompt, phrase
 

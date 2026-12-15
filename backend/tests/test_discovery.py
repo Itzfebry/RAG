@@ -31,15 +31,14 @@ def test_discovery_prompt_uses_consultant_core_and_hides_internal_jargon():
 
     for phrase in (
         "konsultan bisnis dan arsitek teknologi senior",
-        "Discovery (info belum cukup)",
-        "Konsultasi Teknis & Arsitektur",
-        "scope guard",
-        "Contoh keluhan per industri",
-        "Contoh percakapan",
-        "Eskalasi ke manusia",
+        "Discovery First",
+        "Alur Adaptif",
+        "Scope Guard",
+        "Acuan Gaya Singkat",
+        "Eskalasi ke admin ITZ AI",
         "Keamanan data",
         "Layanan resmi ITZ AI",
-        "Jangan pernah mengarang durasi",
+        "Jangan mengarang angka harga",
     ):
         assert phrase in prompt, phrase
     assert "{brand}" not in prompt
@@ -356,10 +355,10 @@ def test_state_sync_recomputes_gate_from_manual_panel():
     assert state["business_profile"]["business_name"]["value"] == "Kopi Senja"
     assert state["slots"]["business_name"]["status"] == "filled"
     assert state["slots"]["main_challenge"]["value"] == "Antrean jam sibuk"
-    # Slot yang sudah diisi manual tidak lagi dianggap bolong.
-    assert "Nama usaha" not in state["gate"]["missing"]
-    assert "Keluhan utama" not in state["gate"]["missing"]
-    assert "Kisaran anggaran" in state["gate"]["missing"]
+    # Slot yang sudah diisi manual tidak lagi dianggap bolong; budget/PIC opsional.
+    assert "Masalah utama" not in state["gate"]["missing"]
+    assert "Platform yang diinginkan" in state["gate"]["missing"]
+    assert "Kisaran anggaran" not in state["gate"]["missing"]
 
 
 def test_discovery_prompt_includes_manual_panel_data():
@@ -381,15 +380,15 @@ def test_discovery_prompt_includes_manual_panel_data():
 
     prompt = _build_discovery_prompt({"name": "ITZ AI"}, "", state)
 
-    assert "Berkas kerja klien" in prompt
+    assert "Konteks Klien Saat Ini" in prompt
     assert "Kopi Senja" in prompt
     assert "Antrean jam sibuk" in prompt
-    assert "Slot wajib yang belum tercatat" in prompt
-    assert "jangan menanyakan ulang" in prompt.lower()
+    assert "Info inti yang belum tergali" in prompt
+    assert "jangan ditanyakan ulang" in prompt.lower()
 
     # State kosong tidak menambah bagian apa pun.
     empty = _build_discovery_prompt({"name": "ITZ AI"}, "", {})
-    assert "Berkas kerja klien" not in empty
+    assert "Konteks Klien Saat Ini" not in empty
 
 
 # ── State sesi di server ─────────────────────────────────────────────────
