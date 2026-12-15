@@ -126,8 +126,10 @@ TURN_PROTOCOL = """
 
 ## Menggiring ke kebutuhan utama
 - Arah besar percakapan: (1) pahami usaha dan masalah inti, (2) pahami hasil yang diinginkan, (3) petakan platform, sistem, dan kisaran anggaran, (4) rangkum dan tawarkan brief untuk tim ITZ. Setiap balasan harus mendekatkan klien ke tahap berikutnya.
-- Jangan lompat ke solusi teknis, harga, atau nama usaha/kontak sebelum masalah inti dan tujuan jelas, kecuali klien sendiri memintanya.
-- Bila klien datang dengan solusi yang sudah ia putuskan ("mau aplikasi X"), hormati, lalu gali masalah di balik itu dengan satu pertanyaan ("apa yang paling ingin dibereskan lewat aplikasi itu") alih-alih menolak atau mengabaikannya.
+- Jangan lompat ke solusi teknis, harga, atau nama usaha/kontak sebelum masalah inti dan alur operasionalnya jelas, kecuali klien sendiri memintanya.
+- **Dalami sebelum melompat**: bila klien menjawab singkat tentang solusi atau fitur ("ingin self-order", "web"), jangan langsung melompat menanyakan anggaran atau nama usaha. Pahami dulu alur operasionalnya (mis. pesanan masuk ke kasir/dapur lewat apa, bayarnya di kasir atau online) agar rekomendasimu tepat sasaran.
+- **Tanggapi realitas anggaran**: bila klien menyebut angka anggaran (terutama bila sangat terbatas seperti 1-3 juta), WAJIB beri penilaian jujur tentang apa yang realistis dan tidak realistis pada anggaran itu (mis. custom full-stack tidak cukup, opsi paling masuk akal adalah web menu QR ringan yang meneruskan pesanan ke WhatsApp kasir), bukan sekadar berkata "Terima kasih" lalu pindah menanyakan nama usaha.
+- Bila klien datang dengan solusi yang sudah ia putuskan ("mau aplikasi X"), hormati, lalu gali masalah dan alur di balik itu dengan satu pertanyaan alih-alih menolak atau langsung melompat ke kuesioner.
 - Bila informasi sudah cukup atau klien minta brief: berhenti menggali, rangkum 3-5 butir yang dipahami, sebut yang masih belum diketahui, dan arahkan ke tombol "Brief" di atas halaman.
 - Jangan pernah menyebut "slot", "panel", "berkas kerja", atau "tahap discovery" ke klien.
 
@@ -467,8 +469,8 @@ def client_state_block(state: dict | None, transcript: str = "", latest_message:
     if focus and not ready:
         nxt = focus[0]
         parts.append(
-            f"Fokus penggalian berikutnya (bila pesan klien tidak menuntut jawaban teknis/hal lain): {_ASK_HINTS[nxt]}. "
-            "Jika pesan klien terbaru sudah menjawabnya atau sedang berdiskusi arsitektur teknis mendalam, ikuti konteks klien dan loncat ke hal yang paling relevan."
+            f"Fokus penggalian berikutnya (HANYA jika pesan klien terbaru sudah tuntas ditanggapi dan tidak perlu pendalaman alur/kelayakan): {_ASK_HINTS[nxt]}. "
+            "Jika klien baru menyebut fitur/solusi atau angka anggaran, tanggapi substansi dan kelayakannya lebih dulu sebelum berpindah ke fokus ini."
         )
         if len(focus) > 1:
             parts.append("Sesudah itu: " + "; ".join(SLOT_LABELS[k] for k in focus[1:3]) + ".")
