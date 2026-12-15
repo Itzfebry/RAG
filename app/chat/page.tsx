@@ -25,6 +25,7 @@ import LatticeLoader from "@/components/LatticeLoader";
 import BriefPanel from "@/components/discovery/BriefPanel";
 import BusinessIntelligencePanel from "@/components/discovery/BusinessIntelligencePanel";
 import MyBriefsModal from "@/components/discovery/MyBriefsModal";
+import OnboardingModal from "@/components/discovery/OnboardingModal";
 import { aiStatus } from "@/lib/ai-status";
 import { activeCommandsFromInput, suggestCommands } from "@/lib/chat-commands";
 import { parseIconMarker } from "@/lib/chat-tags";
@@ -41,6 +42,7 @@ const MAX_HISTORY_MESSAGES = 20;
 const SESSION_KEY = "itz_discovery_session";
 const MESSAGES_KEY = "itz_discovery_messages";
 const STATE_KEY = "itz_discovery_state";
+const ONBOARDING_KEY = "itz_chat_onboarding_seen";
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7dd3fc]/55";
 
 interface Message {
@@ -223,6 +225,7 @@ export default function DiscoveryPage() {
   const [config, setConfig] = useState<DiscoveryConfig | null>(null);
   const [briefOpen, setBriefOpen] = useState(false);
   const [myBriefsOpen, setMyBriefsOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [attachedDocs, setAttachedDocs] = useState<{ id: string; title: string }[]>([]);
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -392,6 +395,27 @@ export default function DiscoveryPage() {
   const usedTurns =
     remaining === null || remaining === undefined ? null : Math.max(0, maxTurns - remaining);
   const outOfTurns = remaining !== null && remaining !== undefined && remaining <= 0;
+
+  /* Pengenalan sekali jalan untuk pengunjung baru yang belum login. */
+  useEffect(() => {
+    if (!config || config.authenticated) return;
+    try {
+      if (localStorage.getItem(ONBOARDING_KEY) !== "1") {
+        setOnboardingOpen(true);
+      }
+    } catch {
+      /* storage tidak wajib */
+    }
+  }, [config]);
+
+  const dismissOnboarding = useCallback(() => {
+    setOnboardingOpen(false);
+    try {
+      localStorage.setItem(ONBOARDING_KEY, "1");
+    } catch {
+      /* storage tidak wajib */
+    }
+  }, []);
 
   /* Login dari panel brief membawa user kembali ke sini. Buka panelnya lagi
      supaya hasil brief yang sudah dibuat (di sessionStorage) bisa diunduh. */
@@ -1404,6 +1428,7 @@ export default function DiscoveryPage() {
       />
 
       <MyBriefsModal open={myBriefsOpen} onClose={() => setMyBriefsOpen(false)} />
+      <OnboardingModal open={onboardingOpen} onDismiss={dismissOnboarding} />
     </div>
   );
 }
