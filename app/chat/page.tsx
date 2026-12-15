@@ -952,7 +952,7 @@ export default function DiscoveryPage() {
                       >
                         <Markdown>{text}</Markdown>
                       </div>
-                    ) : carriedSuggestions.length === 0 ? (
+                    ) : m.id === streamingId || loading ? (
                       <ITZStreaming trace={m.statusTrace} />
                     ) : null}
                   </AnimatedContent>
