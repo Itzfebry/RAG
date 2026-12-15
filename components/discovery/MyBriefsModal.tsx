@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy, Download, FileText, Loader2, X } from "lucide-react";
+import Markdown from "@/components/chat/markdown";
 import { apiErrorMessage, fetchApi } from "@/lib/fetch-api";
 
 interface MyBriefItem {
@@ -83,12 +84,19 @@ export default function MyBriefsModal({ open, onClose }: Props) {
 
   if (!open) return null;
 
+  const plainText = (md: string) =>
+    md
+      .replace(/^#{1,6}\s+/gm, "")
+      .replace(/\*\*(.*?)\*\*/g, "$1")
+      .replace(/^>\s?/gm, "")
+      .trim();
+
   const download = (item: MyBriefItem) => {
-    const blob = new Blob([item.markdown], { type: "text/markdown;charset=utf-8" });
+    const blob = new Blob([plainText(item.markdown)], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${slugify(item.project_title)}.md`;
+    a.download = `${slugify(item.project_title)}.txt`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -97,11 +105,11 @@ export default function MyBriefsModal({ open, onClose }: Props) {
 
   const copy = async (item: MyBriefItem) => {
     try {
-      await navigator.clipboard.writeText(item.markdown);
+      await navigator.clipboard.writeText(plainText(item.markdown));
       setCopiedId(item.id);
       window.setTimeout(() => setCopiedId((cur) => (cur === item.id ? null : cur)), 1800);
     } catch {
-      setError("Gagal menyalin teks. Gunakan tombol Unduh .md.");
+      setError("Gagal menyalin teks. Gunakan tombol Unduh Dokumen.");
     }
   };
 
@@ -179,14 +187,12 @@ export default function MyBriefsModal({ open, onClose }: Props) {
                     className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#7dd3fc] px-3.5 text-[12px] font-semibold text-[#05060a]"
                   >
                     <Download className="size-3.5" />
-                    Unduh .md
+                    Unduh Dokumen
                   </button>
                 </div>
               </div>
-              <div className="max-h-[54vh] overflow-y-auto rounded-xl border border-white/[0.08] bg-[#07090f] p-4">
-                <pre className="whitespace-pre-wrap font-sans text-[13px] leading-[1.7] text-white/80">
-                  {selected.markdown}
-                </pre>
+              <div className="prose-itz max-h-[54vh] overflow-y-auto rounded-xl border border-white/[0.08] bg-[#07090f] p-5 text-[13.5px] leading-[1.7] text-white/85">
+                <Markdown>{selected.markdown}</Markdown>
               </div>
             </div>
           ) : (
@@ -231,7 +237,7 @@ export default function MyBriefsModal({ open, onClose }: Props) {
                       className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/[0.12] px-3 text-[12px] text-white/75 hover:border-white/30 hover:text-white"
                     >
                       <Download className="size-3.5" />
-                      Unduh .md
+                      Unduh Dokumen
                     </button>
                   </div>
                 </div>

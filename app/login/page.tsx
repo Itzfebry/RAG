@@ -306,11 +306,11 @@ export default function UserLoginPage() {
 
   const subheading = {
     login: fromBrief
-      ? "Masuk untuk mengunduh & menyalin Brief Proyek Anda."
-      : "Masuk untuk sesi konsultasi lebih panjang dan akses unduh Brief Proyek.",
+      ? "Masuk untuk menyimpan riwayat & memantau status Brief Proyek Anda."
+      : "Masuk untuk sesi konsultasi lebih panjang, lampiran dokumen, dan pelacakan Brief.",
     register: fromBrief
-      ? "Buat akun singkat untuk menyimpan & mengunduh Brief Proyek Anda."
-      : "Buat akun gratis untuk akses penuh konsultasi & dokumen Brief ITZ AI.",
+      ? "Buat akun singkat untuk menyimpan & memantau status Brief Proyek Anda."
+      : "Buat akun gratis untuk akses fitur lengkap konsultasi ITZ AI.",
     verify: "Masukkan kode 6 digit dari email Anda.",
     forgot: "Kami kirim kode reset ke email akun Anda.",
     reset: "Masukkan kode dan kata sandi baru.",
@@ -361,7 +361,7 @@ export default function UserLoginPage() {
                 <ul className="space-y-2 text-[12px] text-zinc-300">
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#7dd3fc]" />
-                    <span>Simpan, unduh & pantau status Brief Proyek Anda</span>
+                    <span>Simpan riwayat & pantau status Brief Proyek lintas perangkat</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#7dd3fc]" />

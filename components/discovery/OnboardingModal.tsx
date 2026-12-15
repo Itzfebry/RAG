@@ -12,8 +12,8 @@ interface Props {
 const BENEFITS = [
   {
     icon: FolderClock,
-    title: "Simpan, unduh & pantau Brief Proyek",
-    desc: "Unduh dokumen brief (.md) hasil konsultasi dan lihat status tindak lanjut tim ITZ kapan saja.",
+    title: "Riwayat & pantau status Brief Proyek",
+    desc: "Semua brief proyek tersimpan di akun Anda sehingga status tindak lanjut tim ITZ bisa dipantau lintas perangkat.",
   },
   {
     icon: Paperclip,

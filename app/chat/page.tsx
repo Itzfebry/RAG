@@ -932,7 +932,7 @@ export default function DiscoveryPage() {
             ) : (
               <Link
                 href="/login"
-                title="Login untuk mengunduh brief"
+                title="Masuk untuk sesi lebih panjang, lampiran dokumen, dan riwayat brief"
                 className={`inline-flex h-9 items-center rounded-full border border-white/[0.12] bg-white/[0.03] px-3.5 text-[13px] font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/[0.07] hover:text-white ${FOCUS}`}
               >
                 Masuk

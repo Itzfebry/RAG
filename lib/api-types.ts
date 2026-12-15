@@ -106,16 +106,24 @@ export interface DiscoveryConfig {
 /** Struktur brief proyek hasil discovery. */
 export interface DiscoveryBrief {
   project_title: string;
+  profile?: string[];
   problem: string;
+  challenges?: string[];
   goals: string[];
   current_stack: string[];
   data_available: string[];
   recommended_solution: string;
   integrations: { name: string; why: string }[];
   suggested_scope: string[];
+  opportunities?: string[];
   estimate: { range: string; timeline: string; note: string };
+  success_metrics?: { metric: string; baseline: string; target: string; how_to_measure: string }[];
+  assumptions?: string[];
+  needs_confirmation?: string[];
+  out_of_scope?: string[];
   risks: string[];
   next_steps: string[];
+  unknowns?: string[];
 }
 
 /** `POST /api/discovery/brief`. */

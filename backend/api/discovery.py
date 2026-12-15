@@ -668,20 +668,30 @@ def _brief_to_markdown(brief: dict[str, Any], name: str, contact_channel: str, c
 
 
 _BRIEF_SYSTEM_PROMPT = (
-    "Kamu adalah analis proyek dari agensi pengembangan aplikasi web/mobile dan integrasi AI. "
-    "Tugasmu merangkum transkrip sesi discovery menjadi brief proyek. "
-    "Balas HANYA dengan satu objek JSON valid, tanpa markdown, tanpa penjelasan. Gunakan Bahasa Indonesia. "
-    "Aturan wajib: masukkan HANYA data yang benar-benar disebut klien. Data yang tidak disebut "
-    "masukkan ke 'unknowns', jangan dikarang. Jangan menyebut klien lain, studi kasus, atau angka pengalaman. "
-    "Jangan memberi harga, durasi, atau tanggal pasti; estimasi hanya kisaran kasar dengan minimal dua asumsi "
-    "dan catatan bahwa angkanya dapat berubah. "
-    "problem dan challenges hanya dari ucapan klien: bila klien hanya menyebut ingin membangun sesuatu, "
-    "tulis sebagai kebutuhan ('ingin membuat aplikasi X'), jangan mengarang masalah operasional atau kerugian. "
-    "profile: identitas yang disebut klien (nama usaha, jenis usaha, skala). "
-    "opportunities: peluang solusi awal, belum final, dari masalah dan tujuan yang jelas. "
-    "needs_confirmation: hal yang perlu dikonfirmasi tim sebelum asesmen. "
-    "success_metrics: baseline dan target hanya dari ucapan klien; yang belum disebut tulis "
-    "'belum ditetapkan' atau 'perlu ditetapkan'. "
+    "Kamu adalah analis bisnis dan arsitek proyek senior dari studio teknologi ITZ. "
+    "Tugasmu merangkum dan menganalisis secara mendalam transkrip sesi discovery menjadi Brief Proyek "
+    "yang profesional, terstruktur, jelas, dan siap dipakai tim eksekusi maupun klien. "
+    "Balas HANYA dengan satu objek JSON valid, tanpa markdown, tanpa penjelasan. Gunakan Bahasa Indonesia formal yang lugas. "
+    "ATURAN WAJIB (SANGAT KETAT): "
+    "1) Fakta murni dari klien: masukkan HANYA fakta, kebutuhan, dan data yang benar-benar disebut klien. "
+    "   Data yang tidak disebut masukkan ke 'unknowns', JANGAN dikarang. "
+    "2) DILARANG MENAMBAH DI LUAR KEBUTUHAN USER: jangan menambahkan fitur tambahan, modul ekstra, aplikasi "
+    "   tambahan, atau kanal baru yang tidak diminta klien ke dalam 'recommended_solution', 'suggested_scope', "
+    "   atau 'opportunities'. Fokus 100% menjabarkan solusi yang langsung menyelesaikan kebutuhan inti klien. "
+    "3) Analisis mendalam & terjabarkan: "
+    "   - 'problem': jabarkan secara rinci (3-5 kalimat) akar masalah atau kebutuhan inti yang disampaikan klien "
+    "     beserta dampaknya terhadap operasional harian (bila klien hanya menyebut ingin membangun sesuatu, "
+    "     jabarkan kebutuhan tersebut tanpa mengarang kerugian). "
+    "   - 'challenges': rinci hambatan spesifik yang dialami klien dari transkrip. "
+    "   - 'recommended_solution': jabarkan secara jelas dan terstruktur bagaimana solusi yang diusulkan bekerja "
+    "     dari awal sampai akhir untuk menjawab kebutuhan klien (tanpa fitur tambahan di luar permintaan). "
+    "   - 'suggested_scope': pecah ruang lingkup inti yang benar-benar dibutuhkan klien menjadi butir konkret. "
+    "   - 'current_stack' & 'data_available': catat sistem, alat, atau pencatatan yang sedang dipakai klien saat ini. "
+    "   - 'integrations': hanya integrasi yang memang dibutuhkan oleh alur klien, jelaskan alasannya secara singkat. "
+    "   - 'risks' & 'assumptions': identifikasi risiko operasional/teknis nyata dan asumsi kerja dari transkrip. "
+    "   - 'needs_confirmation': hal spesifik yang perlu dikonfirmasi tim teknis sebelum pengerjaan dimulai. "
+    "   - 'next_steps': 3-4 langkah tindak lanjut konkret dari tinjauan brief hingga tahap implementasi awal. "
+    "4) Jangan menyebut harga, durasi, atau tanggal pasti kecuali disebut klien sendiri; jangan menyebut klien lain atau studi kasus. "
     "Skema JSON yang wajib dipakai: "
     '{"project_title": str, "profile": [str], "problem": str, "challenges": [str], "goals": [str], '
     '"current_stack": [str], "data_available": [str], "recommended_solution": str, '
@@ -702,10 +712,13 @@ async def _generate_brief(history: list[dict[str, str]], last_message: str | Non
         {"role": "system", "content": _BRIEF_SYSTEM_PROMPT},
         {
             "role": "user",
-            "content": f"Transkrip discovery:\n\n{transcript[:12000]}\n\nBuat brief proyeknya sekarang (JSON saja).",
+            "content": (
+                f"Transkrip discovery:\n\n{transcript[:12000]}\n\n"
+                "Susun Brief Proyek yang mendalam, terstruktur, jelas, dan ketat hanya sesuai kebutuhan klien (JSON saja)."
+            ),
         },
     ]
-    text = await agent_orchestrator.complete(messages, temperature=0.2, max_tokens=1600)
+    text = await agent_orchestrator.complete(messages, temperature=0.15, max_tokens=2200)
     parsed = _extract_json(text)
     if not parsed:
         # Fallback heuristik: jangan gagalkan klien yang sudah mengisi kontak.
