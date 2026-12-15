@@ -17,6 +17,9 @@ interface Props {
   unknownSlots?: string[];
   /** Slot yang perlu dikonfirmasi (mis. klien menjawab "belum tahu"). */
   needsConfirmationSlots?: string[];
+  /** Prefill dari akun user yang sudah login agar tidak mengetik ulang. */
+  defaultName?: string;
+  defaultEmail?: string;
 }
 
 type Channel = "whatsapp" | "email" | "other";
@@ -51,14 +54,22 @@ export default function BriefPanel({
   authenticated,
   unknownSlots = [],
   needsConfirmationSlots = [],
+  defaultName = "",
+  defaultEmail = "",
 }: Props) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(defaultName);
   const [channel, setChannel] = useState<Channel>("whatsapp");
   const [contact, setContact] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<BriefResult | null>(null);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    if (defaultName && !name) setName(defaultName);
+    if (channel === "email" && defaultEmail && !contact) setContact(defaultEmail);
+  }, [open, defaultName, defaultEmail, channel, name, contact]);
 
   useEffect(() => {
     if (!open) return;
@@ -278,33 +289,36 @@ export default function BriefPanel({
                 </button>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--chat-line)] bg-[var(--chat-bg)] px-4 py-3">
-                <p className="text-[13px] leading-[1.55] text-[var(--chat-secondary)]">
-                  Brief sudah siap. Login untuk mengunduh atau menyalinnya.
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-300/20 bg-sky-400/[0.06] px-4 py-3.5">
+                <p className="text-[13px] leading-[1.55] text-white/85">
+                  Brief sudah siap. Masuk ke akun ITZ untuk mengunduh atau menyalin dokumen ini —
+                  percakapan Anda tetap tersimpan.
                 </p>
-                <Link
-                  href="/login"
-                  onClick={() => {
-                    // Setelah login, halaman chat membuka kembali panel ini
-                    // supaya brief yang sudah jadi langsung bisa diunduh.
-                    try {
-                      sessionStorage.setItem("itz_resume_brief", "1");
-                    } catch {
-                      /* storage tidak wajib */
-                    }
-                  }}
-                  className="inline-flex size-8 items-center justify-center rounded-full text-[var(--chat-muted)] transition-colors hover:bg-[var(--chat-raised)] hover:text-[var(--chat-text)]"
-                  aria-label="Masuk untuk mengunduh brief"
-                >
-                  <LogIn className="size-4" />
-                </Link>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="inline-flex h-9 items-center rounded-full px-3 text-[13px] text-[var(--chat-muted)] transition-colors hover:text-[var(--chat-text)]"
-                >
-                  Kembali
-                </button>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/login?from=brief"
+                    onClick={() => {
+                      // Setelah login, halaman chat membuka kembali panel ini
+                      // supaya brief yang sudah jadi langsung bisa diunduh.
+                      try {
+                        sessionStorage.setItem("itz_resume_brief", "1");
+                      } catch {
+                        /* storage tidak wajib */
+                      }
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#7dd3fc] px-4 text-[13px] font-semibold text-[#05060a] transition-transform hover:scale-[1.02]"
+                  >
+                    <LogIn className="size-3.5" />
+                    Masuk untuk unduh
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="inline-flex h-9 items-center rounded-full px-3 text-[13px] text-[var(--chat-muted)] transition-colors hover:text-[var(--chat-text)]"
+                  >
+                    Kembali
+                  </button>
+                </div>
               </div>
             )}
 

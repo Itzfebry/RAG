@@ -1287,6 +1287,8 @@ export default function DiscoveryPage() {
         authenticated={authed}
         unknownSlots={discoveryState?.gate?.missing ?? []}
         needsConfirmationSlots={discoveryState?.gate?.needs_confirmation ?? []}
+        defaultName={config?.user?.display_name || config?.user?.username || ""}
+        defaultEmail={config?.user?.email || ""}
       />
     </div>
   );

@@ -59,6 +59,15 @@ export function proxy(req: NextRequest) {
   }
 
   const adminToken = req.cookies.get("itz_admin_token")?.value;
+  const userToken = req.cookies.get("itz_user_token")?.value;
+
+  // User sudah login membuka /login (kecuali sedang verifikasi email) -> arahkan ke /chat.
+  if (pathname === "/login" && userToken && req.nextUrl.searchParams.get("mode") !== "verify") {
+    const url = req.nextUrl.clone();
+    url.pathname = "/chat";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
 
   // Admin wall: /admin -> require admin token, /admin/login is public
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
