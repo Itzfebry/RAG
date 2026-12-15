@@ -389,17 +389,31 @@ async def stream_chat(payload: ChatRequest, request: Request):
             )
         if command_names:
             payload.message = clean_message
-    if discovery_mode and payload.document_ids:
-        raise HTTPException(status_code=400, detail="Lampiran dokumen tidak tersedia di mode discovery")
     user = None if discovery_mode else get_current_chat_user_optional(request)
-    # Dokumen tersimpan: gate premium + verifikasi kepemilikan per dokumen.
+    # Dokumen tersimpan:
+    # - Mode discovery: tersedia untuk klien yang sudah login (verifikasi kepemilikan).
+    # - Mode default: gate premium + verifikasi kepemilikan per dokumen.
     user_documents: list[dict] = []
     if payload.document_ids:
-        if user is None:
-            raise HTTPException(status_code=401, detail="Login diperlukan untuk memakai fitur dokumen")
-        if not DatabaseService.can_use_document_feature(user):
-            raise HTTPException(status_code=403, detail="Fitur dokumen khusus pengguna paket premium")
-        own_docs = DatabaseService.list_user_documents(str(user.get("id")), payload.document_ids)
+        if discovery_mode:
+            try:
+                from backend.security.discovery_guard import get_discovery_user
+            except ImportError:
+                from security.discovery_guard import get_discovery_user  # type: ignore
+
+            doc_user = get_discovery_user(request)
+            if doc_user is None:
+                raise HTTPException(
+                    status_code=401,
+                    detail="Masuk ke akun untuk melampirkan dokumen konteks bisnis.",
+                )
+        else:
+            if user is None:
+                raise HTTPException(status_code=401, detail="Login diperlukan untuk memakai fitur dokumen")
+            if not DatabaseService.can_use_document_feature(user):
+                raise HTTPException(status_code=403, detail="Fitur dokumen khusus pengguna paket premium")
+            doc_user = user
+        own_docs = DatabaseService.list_user_documents(str(doc_user.get("id")), payload.document_ids)
         found = {str(d.get("id")) for d in own_docs}
         missing = [i for i in payload.document_ids if i not in found]
         if missing:
@@ -409,8 +423,9 @@ async def stream_chat(payload: ChatRequest, request: Request):
             )
         user_documents = own_docs
         logger.info(
-            "[chat] documents attached user=%s count=%s bytes=%s",
-            user.get("id"),
+            "[chat] documents attached user=%s mode=%s count=%s bytes=%s",
+            doc_user.get("id"),
+            "discovery" if discovery_mode else "default",
             len(own_docs),
             sum(len(str(d.get("content") or "")) for d in own_docs),
         )

@@ -361,15 +361,15 @@ export default function UserLoginPage() {
                 <ul className="space-y-2 text-[12px] text-zinc-300">
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#7dd3fc]" />
-                    <span>Unduh & salin dokumen Brief Proyek (.md)</span>
+                    <span>Simpan, unduh & pantau status Brief Proyek Anda</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#7dd3fc]" />
-                    <span>Sesi konsultasi lebih panjang (25 pesan / sesi)</span>
+                    <span>Lampirkan SOP, katalog, atau PDF/CSV untuk dianalisis AI</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#7dd3fc]" />
-                    <span>Identitas kontak otomatis terisi untuk tindak lanjut tim ITZ</span>
+                    <span>Sesi konsultasi 2,5x lebih panjang (25 pesan / sesi)</span>
                   </li>
                 </ul>
               )}

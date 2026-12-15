@@ -123,6 +123,34 @@ class DiscoveryMixin:
         return updated
 
     @staticmethod
+    def list_user_discovery_briefs(
+        user_id: str,
+        email: str = "",
+        limit: int = 30,
+    ) -> list[dict[str, Any]]:
+        """Daftar brief milik user login (dicocokkan lewat brief._owner atau email kontak)."""
+        from backend.database.db import DatabaseService
+
+        uid = str(user_id or "").strip()
+        em = str(email or "").strip().lower()
+        if not uid and not em:
+            return []
+        rows = DatabaseService.list_discovery_briefs(limit=300)
+        matched: list[dict[str, Any]] = []
+        for row in rows:
+            brief = row.get("brief") if isinstance(row.get("brief"), dict) else {}
+            owner = brief.get("_owner") if isinstance(brief.get("_owner"), dict) else {}
+            owner_uid = str(owner.get("user_id") or "").strip()
+            owner_em = str(owner.get("email") or "").strip().lower()
+            contact_ch = str(row.get("contact_channel") or "").strip().lower()
+            contact_val = str(row.get("contact_value") or "").strip().lower()
+            if (uid and owner_uid == uid) or (em and (owner_em == em or (contact_ch == "email" and contact_val == em))):
+                matched.append(row)
+            if len(matched) >= max(1, min(100, int(limit or 30))):
+                break
+        return matched
+
+    @staticmethod
     def count_discovery_briefs() -> int:
         from backend.database.db import DatabaseService
 

@@ -17,8 +17,9 @@ import re
 from html import escape as _esc
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field, field_validator
+from starlette.concurrency import run_in_threadpool
 
 try:
     from backend.agent.agent import AgentOrchestrator
@@ -62,6 +63,14 @@ logger = get_logger(__name__)
 agent_orchestrator = AgentOrchestrator()
 
 BRIEF_STATUSES = ("new", "contacted", "quoted", "won", "lost")
+BRIEF_STATUS_LABELS: dict[str, str] = {
+    "new": "Menunggu ditinjau tim",
+    "contacted": "Sedang dihubungi tim",
+    "quoted": "Penawaran dikirim",
+    "won": "Proyek berjalan",
+    "lost": "Ditutup",
+}
+_DISCOVERY_DOC_EXTENSIONS = {".pdf", ".txt", ".md", ".csv"}
 
 
 # ── Model request ─────────────────────────────────────────────────────────
@@ -819,6 +828,15 @@ async def save_brief(payload: BriefRequest, request: Request, background: Backgr
         brief["needs_confirmation"] = list(dict.fromkeys([*(brief.get("needs_confirmation") or []), *pending]))
     markdown = _brief_to_markdown(brief, payload.name.strip(), payload.contact_channel, payload.contact_value.strip())
 
+    # Kaitkan brief ke akun klien bila sedang login agar tampil di "Brief Saya".
+    auth_user = get_discovery_user(request)
+    stored_brief = dict(brief)
+    if auth_user is not None:
+        stored_brief["_owner"] = {
+            "user_id": str(auth_user.get("id") or ""),
+            "email": str(auth_user.get("email") or "").strip().lower(),
+        }
+
     transcript = ([*history, {"role": "user", "content": payload.last_message}] if payload.last_message else history)[
         -40:
     ]
@@ -830,7 +848,7 @@ async def save_brief(payload: BriefRequest, request: Request, background: Backgr
                 "contact_channel": payload.contact_channel,
                 "contact_value": payload.contact_value.strip(),
                 "summary": brief.get("problem") or brief.get("recommended_solution"),
-                "brief": brief,
+                "brief": stored_brief,
                 "transcript": transcript,
                 "turn_count": len(history),
             }
@@ -915,6 +933,103 @@ def sync_state(payload: StateRequest, request: Request):
     if session_id:
         DatabaseService.save_discovery_state(session_id, state)
     return {"state": state, "session_id": session_id}
+
+
+@router.get("/my-briefs")
+def list_my_briefs(request: Request, limit: int = 30):
+    """Riwayat brief & status tindak lanjut milik klien yang sedang login."""
+    user = get_discovery_user(request)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Masuk ke akun untuk melihat riwayat brief Anda.")
+    rows = DatabaseService.list_user_discovery_briefs(
+        str(user.get("id") or ""),
+        str(user.get("email") or ""),
+        limit=limit,
+    )
+    items = []
+    for row in rows:
+        raw_brief = row.get("brief") if isinstance(row.get("brief"), dict) else {}
+        brief = _normalize_brief(raw_brief)
+        status = str(row.get("status") or "new")
+        name = str(row.get("name") or user.get("display_name") or user.get("username") or "Klien")
+        channel = str(row.get("contact_channel") or "email")
+        contact = str(row.get("contact_value") or user.get("email") or "")
+        items.append(
+            {
+                "id": row.get("id"),
+                "project_title": brief.get("project_title") or "Brief Proyek",
+                "status": status,
+                "status_label": BRIEF_STATUS_LABELS.get(status, status),
+                "summary": row.get("summary") or brief.get("problem") or "",
+                "created_at": row.get("created_at"),
+                "updated_at": row.get("updated_at"),
+                "markdown": _brief_to_markdown(brief, name, channel, contact),
+            }
+        )
+    return {"briefs": items}
+
+
+@router.post("/documents/extract")
+async def extract_discovery_document(request: Request, file: UploadFile = File(...)):
+    """Unggah dokumen konteks bisnis (SOP/katalog/PDF/CSV) untuk klien login di /chat."""
+    user = get_discovery_user(request)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Masuk ke akun untuk melampirkan dokumen konteks bisnis.")
+    ip = get_client_ip(request)
+    enforce_rate_limit(
+        f"disc:doc:{user.get('id')}:{ip}",
+        12,
+        3600,
+        durable=True,
+        detail="Batas unggah dokumen per jam tercapai. Coba lagi nanti.",
+    )
+    try:
+        from backend.api.documents import (
+            MAX_CONTENT_CHARS,
+            MAX_FILE_BYTES,
+            _extract_text,
+            _validate_magic_bytes,
+        )
+    except ImportError:
+        from api.documents import (  # type: ignore
+            MAX_CONTENT_CHARS,
+            MAX_FILE_BYTES,
+            _extract_text,
+            _validate_magic_bytes,
+        )
+
+    filename = os.path.basename(str(file.filename or "")).strip() or "Dokumen"
+    suffix = os.path.splitext(filename)[1].lower()
+    if suffix not in _DISCOVERY_DOC_EXTENSIONS:
+        raise HTTPException(status_code=400, detail="Format didukung: .pdf, .txt, .md, .csv")
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(status_code=400, detail="File kosong")
+    if len(raw) > MAX_FILE_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"File terlalu besar (maksimal {MAX_FILE_BYTES // (1024 * 1024)} MB)",
+        )
+    _validate_magic_bytes(raw, ".txt" if suffix == ".csv" else suffix)
+    content, page_count, chunks, _ocr = await run_in_threadpool(
+        _extract_text, raw, ".txt" if suffix == ".csv" else suffix
+    )
+    if not content:
+        raise HTTPException(status_code=400, detail="Tidak ada teks yang bisa dibaca dari file ini")
+    truncated = len(content) > MAX_CONTENT_CHARS
+    if truncated:
+        content = content[:MAX_CONTENT_CHARS]
+    doc = await run_in_threadpool(
+        DatabaseService.save_user_document,
+        str(user["id"]),
+        title=filename,
+        content=content,
+        file_type=suffix.lstrip("."),
+        truncated=truncated,
+        page_count=page_count,
+        chunks=chunks,
+    )
+    return {"status": "success", "document": DatabaseService.public_document_metadata(doc)}
 
 
 # ── Endpoint admin: prospek ───────────────────────────────────────────────

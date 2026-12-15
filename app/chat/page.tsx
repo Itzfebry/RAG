@@ -9,8 +9,10 @@ import {
   ArrowUp,
   ChevronDown,
   FileText,
+  FolderClock,
   Loader2,
   LogOut,
+  Paperclip,
   RotateCcw,
   Square,
   X,
@@ -22,6 +24,7 @@ import ClickSpark from "@/components/ClickSpark";
 import LatticeLoader from "@/components/LatticeLoader";
 import BriefPanel from "@/components/discovery/BriefPanel";
 import BusinessIntelligencePanel from "@/components/discovery/BusinessIntelligencePanel";
+import MyBriefsModal from "@/components/discovery/MyBriefsModal";
 import { aiStatus } from "@/lib/ai-status";
 import { activeCommandsFromInput, suggestCommands } from "@/lib/chat-commands";
 import { parseIconMarker } from "@/lib/chat-tags";
@@ -219,6 +222,10 @@ export default function DiscoveryPage() {
   const [error, setError] = useState<string | null>(null);
   const [config, setConfig] = useState<DiscoveryConfig | null>(null);
   const [briefOpen, setBriefOpen] = useState(false);
+  const [myBriefsOpen, setMyBriefsOpen] = useState(false);
+  const [attachedDocs, setAttachedDocs] = useState<{ id: string; title: string }[]>([]);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [discoveryState, setDiscoveryState] = useState<DiscoveryState | null>(null);
   const [insightLoading, setInsightLoading] = useState(false);
   const [insightOpen, setInsightOpen] = useState(false);
@@ -509,6 +516,40 @@ export default function DiscoveryPage() {
     [syncManualState],
   );
 
+  const handleUploadDoc = async (file: File) => {
+    if (!authed || uploadingDoc) return;
+    if (attachedDocs.length >= 3) {
+      setError("Maksimal 3 dokumen terlampir sekaligus.");
+      return;
+    }
+    setUploadingDoc(true);
+    setError(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/python/discovery/documents/extract", {
+        method: "POST",
+        body: form,
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        document?: { id?: string; title?: string };
+        detail?: string;
+      };
+      if (!res.ok || !data.document?.id) {
+        throw new Error(data.detail || "Gagal mengunggah dokumen.");
+      }
+      setAttachedDocs((prev) => [
+        ...prev,
+        { id: String(data.document!.id), title: String(data.document!.title || file.name) },
+      ]);
+    } catch (e) {
+      setError(apiErrorMessage(e, "Gagal mengunggah dokumen."));
+    } finally {
+      setUploadingDoc(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
   /* ── Kirim pesan (SSE) ─────────────────────────────────────────────── */
 
   const send = async (raw?: string, baseOverride?: Message[]) => {
@@ -604,6 +645,7 @@ export default function DiscoveryPage() {
           mode: "discovery",
           session_id: sessionId,
           discovery_state: discoveryStateForAI(discoveryState),
+          document_ids: attachedDocs.length > 0 ? attachedDocs.map((d) => d.id) : undefined,
         }),
       });
 
@@ -830,6 +872,15 @@ export default function DiscoveryPage() {
 
             {authed ? (
               <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setMyBriefsOpen(true)}
+                  title="Lihat riwayat & status brief proyek Anda"
+                  className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.03] px-3 text-[12.5px] font-medium text-white/80 transition-colors hover:border-white/30 hover:bg-white/[0.07] hover:text-white ${FOCUS}`}
+                >
+                  <FolderClock className="size-3.5 text-[#7dd3fc]" />
+                  <span className="hidden sm:inline">Brief Saya</span>
+                </button>
                 <span
                   title={config?.user?.email || profileName}
                   className="flex items-center gap-2 rounded-full border border-white/[0.1] bg-white/[0.04] py-1 pl-1 pr-3"
@@ -1153,11 +1204,72 @@ export default function DiscoveryPage() {
                 </p>
               )}
 
+              {attachedDocs.length > 0 && (
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {attachedDocs.map((doc) => (
+                    <span
+                      key={doc.id}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/30 bg-sky-400/10 px-2.5 py-1 text-[11.5px] text-[#bae6fd]"
+                    >
+                      <FileText className="size-3 shrink-0" />
+                      <span className="max-w-[180px] truncate">{doc.title}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAttachedDocs((prev) => prev.filter((d) => d.id !== doc.id))
+                        }
+                        aria-label={`Lepas ${doc.title}`}
+                        className="rounded-full p-0.5 hover:bg-white/15"
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
               <div className="relative flex items-end gap-2.5 overflow-hidden rounded-[26px] border border-white/[0.12] bg-[#0b0f19]/92 p-2.5 shadow-[0_24px_70px_-20px_rgba(0,0,0,0.95)] backdrop-blur-xl transition-all duration-300 focus-within:border-sky-300/35 focus-within:shadow-[0_24px_70px_-20px_rgba(0,0,0,0.95),0_0_40px_-14px_rgba(125,211,252,0.28)]">
                 <span
                   aria-hidden
                   className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent"
                 />
+                {authed ? (
+                  <>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".pdf,.txt,.md,.csv"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) void handleUploadDoc(f);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={loading || uploadingDoc}
+                      title="Lampirkan dokumen bisnis (PDF, CSV, TXT, MD — maks 2 MB)"
+                      aria-label="Lampirkan dokumen bisnis"
+                      className={`inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.03] text-white/65 transition-colors hover:border-sky-300/40 hover:text-white disabled:opacity-40 ${FOCUS}`}
+                    >
+                      {uploadingDoc ? (
+                        <Loader2 className="size-4 animate-spin text-[#7dd3fc]" />
+                      ) : (
+                        <Paperclip className="size-4" />
+                      )}
+                    </button>
+                  </>
+                ) : (
+                  <Link
+                    href="/login"
+                    title="Masuk untuk melampirkan SOP, katalog, atau PDF/CSV bisnis Anda"
+                    aria-label="Masuk untuk melampirkan dokumen"
+                    className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.02] text-white/40 transition-colors hover:border-white/25 hover:text-white/80 ${FOCUS}`}
+                  >
+                    <Paperclip className="size-4" />
+                  </Link>
+                )}
                 <textarea
                   ref={textareaRef}
                   value={input}
@@ -1290,6 +1402,8 @@ export default function DiscoveryPage() {
         defaultName={config?.user?.display_name || config?.user?.username || ""}
         defaultEmail={config?.user?.email || ""}
       />
+
+      <MyBriefsModal open={myBriefsOpen} onClose={() => setMyBriefsOpen(false)} />
     </div>
   );
 }
