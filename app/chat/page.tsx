@@ -584,6 +584,9 @@ export default function DiscoveryPage() {
     };
     const pushContent = (chunk: string) => {
       reveal.full += chunk;
+      if (!reveal.start && parseIconMarker(reveal.full).text.trim().length > 0) {
+        reveal.start = performance.now();
+      }
       if (!reveal.raf) reveal.raf = requestAnimationFrame(step);
     };
 
@@ -928,6 +931,7 @@ export default function DiscoveryPage() {
                   );
                 }
                 const { keys, text } = parseIconMarker(m.content);
+                const hasText = text.trim().length > 0;
                 return (
                   <AnimatedContent
                     key={m.id}
@@ -945,7 +949,7 @@ export default function DiscoveryPage() {
                       <span className="text-[13px] font-medium text-white">ITZ AI</span>
                     </div>
                     <IconStrip keys={keys} />
-                    {text ? (
+                    {hasText ? (
                       <div
                         className="prose-itz text-[15px] leading-[1.72] text-[var(--chat-secondary)]"
                         data-streaming={m.id === streamingId ? "true" : undefined}
