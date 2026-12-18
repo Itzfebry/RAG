@@ -3,9 +3,14 @@ import Landing from "@/components/landing/landing";
 
 // Halaman server tipis: metadata tetap di sini, seluruh animasi GSAP ada di komponen klien.
 export const metadata: Metadata = {
-  title: { absolute: "ITZ AI" },
+  title: {
+    absolute: "ITZ AI — Sistem AI & RAG oleh Mochammad Ginata Febryansyah",
+  },
   description:
-    "Jasa merancang, membangun, dan mengoperasikan sistem AI yang menempel ke sistem Anda: chatbot berbasis data sendiri, otomasi alur kerja, sampai orchestrator multi-agen.",
+    "ITZ AI oleh Mochammad Ginata Febryansyah (ItzFebry): merancang, membangun, dan mengoperasikan sistem AI untuk bisnis, mulai dari chatbot RAG berbasis data sendiri hingga otomasi alur kerja.",
+  alternates: {
+    canonical: "/",
+  },
 };
 
 export default function RootPage() {
