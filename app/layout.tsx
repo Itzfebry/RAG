@@ -86,6 +86,9 @@ export const metadata: Metadata = {
     shortcut: "/image/favicon.png",
     apple: "/image/favicon.png",
   },
+  verification: {
+    google: "XGw9Io4GxDtsr9fP4hUeqsA5RW9fv0SP32JtJVDQssI",
+  },
 };
 
 const jsonLd = {
