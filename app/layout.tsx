@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import SmoothScroll from "@/components/smooth-scroll";
 import SplashScreen from "@/components/SplashScreen";
 
-const SITE_URL = "https://itzai.site";
+const SITE_URL = "https://www.itzai.site";
 const OWNER_NAME = "Mochammad Ginata Febryansyah";
 
 const geist = Geist({
